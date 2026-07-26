@@ -12,11 +12,16 @@ if not exist "node_modules\" (
     echo.
 )
 
-call npm run dist:win || goto :failed
+for /f "delims=" %%R in ('node scripts/next-release-dir.mjs') do set "RELEASE_DIR=%%R"
+
+echo Release folder: %RELEASE_DIR%
+echo.
+
+call npm run dist:win -- -c.directories.output=%RELEASE_DIR% || goto :failed
 
 echo.
 echo === Done ===
-echo Installer: release\
+echo Installer: %RELEASE_DIR%\
 echo.
 pause
 exit /b 0

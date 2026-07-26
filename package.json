@@ -29,11 +29,12 @@
     "electron-builder": "^25.1.8",
     "electron-vite": "^2.3.0",
     "png-to-ico": "^2.1.8",
-    "sharp": "^0.33.5",
-    "vite": "^5.4.11",
+    "rcedit": "^5.0.2",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "react-icons": "^5.4.0"
+    "react-icons": "^5.4.0",
+    "sharp": "^0.33.5",
+    "vite": "^5.4.11"
   },
   "build": {
     "appId": "com.projectexplorer.app",
@@ -47,6 +48,7 @@
       "package.json",
       "!**/*.map"
     ],
+    "afterPack": "scripts/set-exe-icon.mjs",
     "win": {
       "target": "nsis",
       "icon": "electron/assets/icon.ico",

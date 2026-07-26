@@ -1,0 +1,92 @@
+/*
+ * The image takes whatever height is left; the information strip is fixed.
+ * That is what keeps the dialog inside the window without an inner scrollbar.
+ */
+
+.detail__stage {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  background: var(--bg);
+}
+
+/* Full-size view: show the whole image, never crop it. */
+.detail__stage .carousel__img {
+  object-fit: contain;
+}
+
+.detail__info {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--border);
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+}
+
+.detail__labels {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.detail__chip {
+  font-size: 11.5px;
+  line-height: 1.6;
+  padding: 1px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+}
+
+.detail__chip--category {
+  color: var(--brand-bright);
+  border-color: var(--brand-mid);
+}
+
+.detail__warning {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  color: var(--warning);
+}
+
+/* Clamped rather than scrolling: the full text is in the tooltip. */
+.detail__description {
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.45;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+
+.detail__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.detail__path {
+  min-width: 0;
+  flex: 1;
+  font-size: 12px;
+  color: var(--text-faint);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  direction: rtl;
+  text-align: left;
+}
+
+.detail__actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}

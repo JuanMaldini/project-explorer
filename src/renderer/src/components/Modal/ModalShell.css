@@ -1,0 +1,70 @@
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(3, 7, 11, 0.68);
+  backdrop-filter: blur(3px);
+  animation: modal-fade 140ms ease;
+}
+
+.modal-card {
+  width: min(920px, 100%);
+  /* Hard ceiling: the dialog must fit the viewport instead of scrolling. */
+  max-height: min(88dvh, 760px);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-2);
+  animation: modal-rise 160ms cubic-bezier(0.2, 0, 0.2, 1);
+}
+
+.modal-card--detail {
+  width: min(1200px, 100%);
+  height: min(92dvh, 900px);
+  max-height: 92dvh;
+}
+
+.modal-card__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 12px 12px 18px;
+  border-bottom: 1px solid var(--border);
+  flex: none;
+}
+
+.modal-card__title {
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@keyframes modal-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes modal-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}

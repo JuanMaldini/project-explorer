@@ -21,5 +21,9 @@
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+/out
 /dist
 /release
+
+# planning notes (local only)
+/docs

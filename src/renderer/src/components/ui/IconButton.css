@@ -1,0 +1,59 @@
+.icon-btn {
+  appearance: none;
+  background: transparent;
+  border: 1px solid transparent;
+  padding: 7px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: color var(--ease), background-color var(--ease),
+    border-color var(--ease);
+}
+
+.icon-btn:hover:not(:disabled) {
+  color: var(--text);
+  background: var(--surface-2);
+  border-color: var(--border);
+}
+
+.icon-btn:active:not(:disabled) {
+  background: var(--surface-3);
+}
+
+.icon-btn:disabled {
+  opacity: 0.32;
+  cursor: default;
+}
+
+.icon-btn--primary {
+  color: var(--brand-bright);
+}
+
+.icon-btn--primary:hover:not(:disabled) {
+  color: var(--brand-bright);
+  background: var(--brand-deep);
+  border-color: var(--brand);
+}
+
+.icon-btn--danger:hover:not(:disabled) {
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 45%, transparent);
+}
+
+/* Server sync states */
+.icon-btn--sync-off {
+  opacity: 0.5;
+}
+
+.icon-btn--sync-ready {
+  color: var(--text-muted);
+}
+
+.icon-btn--sync-on {
+  color: var(--brand-bright);
+  background: var(--brand-deep);
+  border-color: var(--brand);
+}

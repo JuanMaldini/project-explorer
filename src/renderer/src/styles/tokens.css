@@ -1,0 +1,51 @@
+/*
+ * Design tokens.
+ *
+ * The palette keeps the existing dark theme and swaps its generic white/violet
+ * accents for the cyan-to-navy ramp taken from the app logo, so brand and UI
+ * finally agree.
+ */
+
+:root {
+  /* Surfaces */
+  --bg: #0a0f14;
+  --surface: #0f1720;
+  --surface-2: #16212c;
+  --surface-3: #1c2936;
+  --border: #22303c;
+  --border-strong: #2f4354;
+
+  /* Brand ramp (from the logo) */
+  --brand-deep: #01394a;
+  --brand: #0b6a80;
+  --brand-mid: #2f96b4;
+  --brand-bright: #4ac6e0;
+
+  /* Text */
+  --text: #e6edf3;
+  --text-muted: #8b9bab;
+  --text-faint: #5f7183;
+
+  /* Intent */
+  --accent: var(--brand-bright);
+  --link: var(--brand-bright);
+  --danger: #e26a6a;
+  --success: #57c08a;
+  /* Soft, desaturated: a broken path should read as a note, not an alarm. */
+  --warning: #d8b45f;
+
+  /* Shape */
+  --radius-sm: 6px;
+  --radius: 10px;
+  --radius-lg: 14px;
+
+  /* Effects */
+  --shadow-1: 0 6px 20px rgba(0, 0, 0, 0.35);
+  --shadow-2: 0 18px 48px rgba(0, 0, 0, 0.55);
+  --focus-ring: 0 0 0 3px rgba(74, 198, 224, 0.32);
+
+  /* Layout */
+  --header-height: 60px;
+  --page-gutter: 24px;
+  --ease: 150ms cubic-bezier(0.2, 0, 0.2, 1);
+}

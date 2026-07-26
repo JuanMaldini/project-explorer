@@ -1,39 +1,39 @@
 {
   "name": "project-explorer",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Project Explorer Application",
   "author": "Project Explorer",
   "private": true,
-  "homepage": "./",
-  "main": "electron/main.js",
+  "main": "./out/main/index.js",
   "dependencies": {
-    "chokidar": "^3.6.0",
-    "react": "^18.2.0",
-    "react-dom": "^18.2.0",
-    "react-icons": "^5.0.1",
-    "react-scripts": "5.0.1"
+    "chokidar": "^3.6.0"
   },
   "scripts": {
-    "generate:icons": "node scripts/generate-icons.js",
-    "prestart": "npm run generate:icons",
-    "start": "concurrently -k \"cross-env BROWSER=none PORT=3001 react-scripts start\" \"wait-on http://localhost:3001 && cross-env ELECTRON_START_URL=http://localhost:3001 electron .\"",
-    "start:prod": "react-scripts build && npm run generate:icons && electron .",
-    "build": "react-scripts build",
-    "electron:build": "react-scripts build && npm run generate:icons && cross-env CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --win",
-    "dist": "npm run electron:build",
-    "dist:win": "react-scripts build && npm run generate:icons && cross-env CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --win nsis",
-    "dist:win:dir": "react-scripts build && npm run generate:icons && cross-env CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --win dir",
-    "eject": "react-scripts eject"
+    "generate:icons": "node scripts/generate-icons.mjs",
+    "predev": "npm run generate:icons",
+    "dev": "electron-vite dev",
+    "prebuild": "npm run generate:icons",
+    "build": "electron-vite build",
+    "preview": "electron-vite preview",
+    "start": "npm run dev",
+    "dist": "npm run dist:win",
+    "dist:win": "npm run build && cross-env CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --win nsis",
+    "dist:win:dir": "npm run build && cross-env CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --win dir",
+    "test": "node --test src/shared/*.test.mjs",
+    "migrate:library": "node scripts/migrate-library.mjs"
   },
   "devDependencies": {
-    "@resvg/resvg-js": "^2.6.2",
-    "concurrently": "^9.1.2",
+    "@vitejs/plugin-react": "^4.3.4",
     "cross-env": "^7.0.3",
-    "electron": "^28.2.0",
-    "electron-builder": "^24.13.3",
-    "electron-reload": "^2.0.0-alpha.1",
-    "png-to-ico": "^2.1.0",
-    "wait-on": "^7.2.0"
+    "electron": "^33.3.1",
+    "electron-builder": "^25.1.8",
+    "electron-vite": "^2.3.0",
+    "png-to-ico": "^2.1.8",
+    "sharp": "^0.33.5",
+    "vite": "^5.4.11",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-icons": "^5.4.0"
   },
   "build": {
     "appId": "com.projectexplorer.app",
@@ -42,13 +42,10 @@
       "buildResources": "electron/assets",
       "output": "release"
     },
-    "extraMetadata": {
-      "main": "electron/main.js"
-    },
     "files": [
-      "build/**/*",
-      "electron/**/*",
-      "package.json"
+      "out/**/*",
+      "package.json",
+      "!**/*.map"
     ],
     "win": {
       "target": "nsis",
@@ -59,23 +56,16 @@
       "installerIcon": "electron/assets/icon.ico",
       "uninstallerIcon": "electron/assets/icon.ico",
       "installerHeaderIcon": "electron/assets/icon.ico"
-    }
-  },
-  "eslintConfig": {
-    "extends": [
-      "react-app"
-    ]
-  },
-  "browserslist": {
-    "production": [
-      ">0.2%",
-      "not dead",
-      "not op_mini all"
+    },
+    "extraResources": [
+      {
+        "from": "resources",
+        "to": "."
+      }
     ],
-    "development": [
-      "last 1 chrome version",
-      "last 1 firefox version",
-      "last 1 safari version"
-    ]
-  }
+    "asar": true
+  },
+  "browserslist": [
+    "chrome 128"
+  ]
 }

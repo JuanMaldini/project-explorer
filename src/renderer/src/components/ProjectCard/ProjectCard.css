@@ -1,0 +1,130 @@
+/*
+ * Uniform grid. The previous layout was `flex-wrap` with images at their
+ * natural width, so rows ended up ragged and card heights never matched.
+ */
+.project-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+  gap: 16px;
+  align-content: start;
+}
+
+.project-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+  cursor: pointer;
+  text-align: left;
+  /*
+   * No lift on hover: the card used to move up 2px, which shifted the whole
+   * row under the cursor. Only the border, the shadow and a scale small enough
+   * to read as "closer" rather than "moved".
+   */
+  transition: border-color var(--ease), box-shadow var(--ease), transform var(--ease);
+}
+
+.project-card:hover {
+  border-color: var(--brand-mid);
+  box-shadow: var(--shadow-2);
+  transform: scale(1.004);
+}
+
+.project-card:focus-visible {
+  border-color: var(--brand-mid);
+}
+
+/* ----------------------------------------------------------------- media */
+
+.project-card__media {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  background: var(--bg);
+}
+
+/* Quiet, small, and never animated: a missing file is worth noticing, not
+   worth shouting about. */
+.project-card__warning {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  color: var(--warning);
+  background: rgba(4, 10, 16, 0.55);
+  backdrop-filter: blur(4px);
+}
+
+/* ------------------------------------------------------------------ body */
+
+/* Grows so meta and actions always sit flush with the bottom of the card. */
+.project-card__body {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-height: 0;
+}
+
+.project-card__title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.project-card__description {
+  color: var(--text-muted);
+  font-size: 12.5px;
+  line-height: 1.4;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+/* ------------------------------------------------------------------ meta */
+
+.project-card__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding-top: 2px;
+}
+
+.project-card__tag {
+  font-size: 11px;
+  line-height: 1.6;
+  padding: 1px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  color: var(--text-faint);
+  white-space: nowrap;
+}
+
+.project-card__tag--category {
+  color: var(--brand-mid);
+  border-color: color-mix(in srgb, var(--brand-mid) 40%, transparent);
+}
+
+/* --------------------------------------------------------------- actions */
+
+.project-card__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 4px;
+  border-top: 1px solid var(--border);
+  padding-top: 8px;
+}

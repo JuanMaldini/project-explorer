@@ -1,0 +1,4 @@
+{
+  "//": "Marks this folder as ESM so `node --test` can run the shared model tests directly. The bundler ignores it.",
+  "type": "module"
+}

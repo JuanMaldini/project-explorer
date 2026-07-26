@@ -1,0 +1,110 @@
+.carousel {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+.carousel__stage {
+  position: absolute;
+  inset: 0;
+}
+
+.carousel__img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 180ms ease;
+}
+
+.carousel__img--current {
+  opacity: 1;
+}
+
+/* Leaving and next both sit at zero opacity; "next" exists only so the
+   browser has already fetched it when its turn comes. */
+.carousel__img--leaving,
+.carousel__img--next {
+  opacity: 0;
+}
+
+/*
+ * The logo placeholder, shown when a project has no image or one fails to load.
+ *
+ * It must not inherit the full-bleed sizing of a real image: percentage padding
+ * resolves against the *width*, so in a wide viewer it grew far taller than its
+ * container and pushed the dialog into scrolling. Auto margins inside a
+ * zero-inset box centre it on both axes, and the max-* caps keep it small in a
+ * card and in a full-size modal alike.
+ */
+.carousel__img.is-placeholder {
+  inset: 0;
+  margin: auto;
+  padding: 0;
+  width: auto;
+  height: auto;
+  max-width: min(38%, 140px);
+  max-height: min(38%, 140px);
+  object-fit: contain;
+  opacity: 0.25;
+}
+
+/* ------------------------------------------------------------------ dots */
+
+.carousel__dots {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 4px;
+  display: flex;
+  justify-content: center;
+  gap: 2px;
+}
+
+/* 6px of visible dot inside a 16px target: anything smaller is unclickable. */
+.carousel__dot {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+
+.carousel__dot::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgba(230, 237, 243, 0.45);
+  box-shadow: 0 0 3px rgba(0, 0, 0, 0.6);
+  transition: background-color var(--ease), transform var(--ease);
+}
+
+.carousel__dot:hover::before {
+  background: rgba(230, 237, 243, 0.8);
+}
+
+.carousel__dot.is-active::before {
+  background: var(--brand-bright);
+  transform: scale(1.25);
+}
+
+.carousel__counter {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+  background: rgba(4, 10, 16, 0.6);
+  backdrop-filter: blur(4px);
+}

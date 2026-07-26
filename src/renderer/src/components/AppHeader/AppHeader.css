@@ -1,0 +1,194 @@
+/*
+ * Fixed top bar laid out as brand / search / actions. The old version was a
+ * single flex row with `overflow-x: auto`, so adding a button eventually
+ * produced a horizontal scrollbar; the centre column now absorbs spare width.
+ */
+
+.app-header {
+  grid-row: 1;
+  display: grid;
+  grid-template-columns: auto minmax(180px, 1fr) auto;
+  align-items: center;
+  gap: 20px;
+  padding: 0 var(--page-gutter);
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--border);
+  z-index: 20;
+}
+
+.app-header__brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.app-header__logo {
+  width: 26px;
+  height: 26px;
+  flex: none;
+}
+
+.app-header__wordmark {
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+/* ---------------------------------------------------------------- search */
+
+.app-header__search {
+  position: relative;
+  justify-self: center;
+  width: 100%;
+  max-width: 460px;
+}
+
+.app-header__search-icon {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--text-faint);
+  pointer-events: none;
+}
+
+.app-header__search-input {
+  width: 100%;
+  padding: 8px 12px 8px 34px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  outline: none;
+  transition: border-color var(--ease), box-shadow var(--ease);
+}
+
+.app-header__search-input::placeholder {
+  color: var(--text-faint);
+}
+
+.app-header__search-input:focus {
+  border-color: var(--brand-mid);
+  box-shadow: var(--focus-ring);
+}
+
+.app-header__search-input::-webkit-search-cancel-button {
+  filter: grayscale(1) opacity(0.5);
+  cursor: pointer;
+}
+
+/* --------------------------------------------------------------- actions */
+
+.app-header__actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.app-header__library-button {
+  position: relative;
+}
+
+/* ---------------------------------------------------------- library menu */
+
+.library-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 30;
+  width: 320px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  box-shadow: var(--shadow-2);
+}
+
+.library-menu__section {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.library-menu__current {
+  font-size: 12px;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  direction: rtl;
+  text-align: left;
+}
+
+.library-menu__row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.library-menu__item {
+  flex: 1;
+  min-width: 0;
+  appearance: none;
+  cursor: pointer;
+  text-align: left;
+  padding: 5px 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 12.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.library-menu__item:hover {
+  color: var(--text);
+  background: var(--surface-3);
+  border-color: var(--border);
+}
+
+.library-menu__forget {
+  appearance: none;
+  cursor: pointer;
+  border: 0;
+  background: transparent;
+  color: var(--text-faint);
+  padding: 4px 6px;
+  border-radius: var(--radius-sm);
+  font-size: 11px;
+}
+
+.library-menu__forget:hover {
+  color: var(--danger);
+  background: var(--surface-3);
+}
+
+.library-menu__actions {
+  display: flex;
+  gap: 8px;
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+}
+
+.library-menu__actions .btn {
+  flex: 1;
+  padding: 7px 10px;
+  font-size: 12.5px;
+}
+
+@media (max-width: 1100px) {
+  .app-header__wordmark {
+    display: none;
+  }
+}

@@ -1,0 +1,118 @@
+.filter-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+/* Tags and categories side by side, each with its heading above its chips. */
+.filter-bar__groups {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+}
+
+.filter-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* Separates the two columns without boxing them in. */
+.filter-bar__groups .filter-row + .filter-row {
+  border-left: 1px solid var(--border);
+  padding-left: 18px;
+}
+
+.filter-row__items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  min-width: 0;
+}
+
+.filter-row__hint {
+  color: var(--text-faint);
+  font-size: 12.5px;
+  align-self: center;
+}
+
+/* ---------------------------------------------------------------- rename */
+
+.filter-rename {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--brand);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+
+.filter-rename input {
+  flex: 0 1 220px;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  outline: none;
+}
+
+.filter-rename input:focus {
+  border-color: var(--brand-mid);
+  box-shadow: var(--focus-ring);
+}
+
+.filter-rename .btn {
+  padding: 6px 14px;
+}
+
+.filter-rename__hint {
+  color: var(--text-faint);
+  font-size: 12px;
+}
+
+/* ---------------------------------------------------------------- footer */
+
+.filter-bar__footer {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-top: 1px solid var(--border);
+  padding-top: 8px;
+}
+
+.filter-bar__broken {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  padding: 0;
+  font-size: 12px;
+  color: var(--warning);
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+
+.filter-bar__broken:hover {
+  color: var(--text);
+}
+
+@media (max-width: 760px) {
+  .filter-bar__groups {
+    grid-template-columns: 1fr;
+  }
+
+  .filter-bar__groups .filter-row + .filter-row {
+    border-left: 0;
+    padding-left: 0;
+    border-top: 1px solid var(--border);
+    padding-top: 12px;
+  }
+}

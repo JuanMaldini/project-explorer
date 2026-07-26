@@ -1,0 +1,336 @@
+/*
+ * Two columns so the whole form fits on a laptop screen without an inner
+ * scrollbar. The description and the image list are the only things allowed to
+ * flex, so the dialog absorbs height changes there instead of overflowing.
+ */
+
+.project-form {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+}
+
+.project-form__grid {
+  display: grid;
+  grid-template-columns: minmax(280px, 0.9fr) minmax(300px, 1fr);
+  gap: 20px;
+  padding: 18px;
+  min-height: 0;
+  flex: 1;
+}
+
+/* ---------------------------------------------------------- image column */
+
+.project-form__media {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+}
+
+.project-form__preview {
+  flex: 1;
+  min-height: 120px;
+  display: grid;
+  place-items: center;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  overflow: hidden;
+}
+
+.project-form__preview-img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  border-radius: var(--radius-sm);
+}
+
+.project-form__preview-img.is-placeholder {
+  width: 64px;
+  opacity: 0.22;
+}
+
+.project-form__empty {
+  color: var(--text-faint);
+  font-size: 12.5px;
+  padding: 4px 2px;
+}
+
+/* ------------------------------------------------------------ image list */
+
+.image-list {
+  flex: 0 1 auto;
+  max-height: 150px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding-right: 2px;
+}
+
+.image-list__item {
+  display: grid;
+  grid-template-columns: 34px 1fr auto;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 4px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.image-list__item:hover {
+  background: var(--surface-2);
+}
+
+.image-list__item.is-selected {
+  border-color: var(--brand-mid);
+  background: var(--surface-2);
+}
+
+.image-list__item.is-missing .image-list__name {
+  color: var(--warning);
+}
+
+.image-list__thumb {
+  width: 34px;
+  height: 26px;
+  object-fit: cover;
+  border-radius: 3px;
+  background: var(--bg);
+}
+
+.image-list__name {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.image-list__warning {
+  flex: none;
+}
+
+.image-list__tools {
+  display: flex;
+  gap: 0;
+  opacity: 0;
+}
+
+.image-list__item:hover .image-list__tools,
+.image-list__item.is-selected .image-list__tools {
+  opacity: 1;
+}
+
+.image-list__tools .icon-btn {
+  padding: 4px;
+}
+
+/* --------------------------------------------------------- fields column */
+
+.project-form__fields {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.field--grow {
+  flex: 1;
+  min-height: 62px;
+}
+
+.field__hint {
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--text-faint);
+  font-weight: 400;
+}
+
+.field__new {
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 9.5px;
+  letter-spacing: 0.06em;
+  color: var(--warning);
+  border: 1px solid color-mix(in srgb, var(--warning) 45%, transparent);
+}
+
+.field__warning {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  color: var(--warning);
+}
+
+.field__row {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+}
+
+.field__row input {
+  flex: 1;
+  min-width: 0;
+}
+
+.project-form input[type="text"],
+.project-form textarea {
+  width: 100%;
+  padding: 8px 11px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  outline: none;
+  transition: border-color var(--ease), box-shadow var(--ease);
+}
+
+.project-form textarea {
+  flex: 1;
+  min-height: 44px;
+  resize: none;
+  line-height: 1.5;
+}
+
+.project-form input[type="text"]::placeholder,
+.project-form textarea::placeholder {
+  color: var(--text-faint);
+}
+
+.project-form input[type="text"]:focus,
+.project-form textarea:focus {
+  border-color: var(--brand-mid);
+  box-shadow: var(--focus-ring);
+}
+
+/* ------------------------------------------------------ tag suggestions */
+
+.tags-field {
+  position: relative;
+}
+
+/* Floats above the form so opening it never changes the dialog height. */
+.tags-field__suggestions {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% + 6px);
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  box-shadow: var(--shadow-2);
+  max-height: 160px;
+  overflow-y: auto;
+}
+
+.tags-field__suggestion {
+  appearance: none;
+  cursor: pointer;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.tags-field__suggestion:hover {
+  color: var(--brand-bright);
+  border-color: var(--brand-mid);
+  background: var(--brand-deep);
+}
+
+/* ---------------------------------------------------------- tag preview */
+
+.tags-preview {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 2px;
+}
+
+.tags-preview__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 4px 1px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text-muted);
+  font-size: 11.5px;
+}
+
+/* Marked, not blocked: usually it is a typo, sometimes it is on purpose. */
+.tags-preview__chip.is-new {
+  color: var(--warning);
+  border-color: color-mix(in srgb, var(--warning) 45%, transparent);
+}
+
+.tags-preview__chip button {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 50%;
+  opacity: 0.6;
+}
+
+.tags-preview__chip button:hover {
+  opacity: 1;
+  background: var(--surface-3);
+}
+
+/* ---------------------------------------------------------------- footer */
+
+.project-form__footer {
+  flex: none;
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 12px 18px;
+  border-top: 1px solid var(--border);
+}
+
+.project-form__footer .btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* Short windows: stack, and only here allow the form to scroll. */
+@media (max-height: 640px), (max-width: 780px) {
+  .project-form__grid {
+    grid-template-columns: 1fr;
+    overflow-y: auto;
+  }
+
+  .project-form__preview {
+    max-height: 160px;
+  }
+}

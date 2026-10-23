@@ -1,0 +1,30 @@
+.view-switch {
+  display: inline-flex;
+  margin-left: 8px;
+  padding: 3px;
+  gap: 2px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+}
+
+.view-switch__item {
+  appearance: none;
+  cursor: pointer;
+  border: 0;
+  border-radius: 4px;
+  padding: 4px 11px;
+  background: none;
+  color: var(--text-muted);
+  font-size: 12.5px;
+  transition: background-color var(--ease), color var(--ease);
+}
+
+.view-switch__item:hover {
+  color: var(--text);
+}
+
+.view-switch__item.is-active {
+  background: var(--brand-deep);
+  color: var(--brand-bright);
+}

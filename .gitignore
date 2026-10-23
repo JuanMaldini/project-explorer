@@ -27,3 +27,8 @@ yarn-error.log*
 
 # planning notes (local only)
 /docs
+
+# vision service (Python)
+/vision-service/.venv
+__pycache__/
+.pytest_cache/

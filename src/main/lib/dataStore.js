@@ -1,5 +1,6 @@
 import fs from "node:fs/promises";
 import crypto from "node:crypto";
+import path from "node:path";
 
 import {
   mergeProjects,
@@ -7,6 +8,8 @@ import {
   readProjectsText,
   serializeProjects,
 } from "../../shared/projects.js";
+import { PROJECTS_FILE } from "../../shared/records.js";
+import { getActiveLibraryPath } from "../vision/state.js";
 import { readTextWithRetry, writeFileAtomic } from "./atomicWrite.js";
 import { withLock } from "./lock.js";
 import { readSettings } from "./settings.js";
@@ -41,8 +44,27 @@ export const setBaseSnapshot = (projects) => {
   baseSnapshot = normalizeProjects(projects);
 };
 
+/**
+ * `<library>/records/projects.json`, when the open library keeps its own
+ * projects. From then on the old shared file is never written again.
+ */
+export const activeRecordsFile = async () => {
+  const library = getActiveLibraryPath();
+  if (!library) return "";
+  const filePath = path.join(library, PROJECTS_FILE);
+  try {
+    await fs.access(filePath);
+    return filePath;
+  } catch {
+    return "";
+  }
+};
+
 /** Resolves which file is currently authoritative. */
 export const resolveTarget = async () => {
+  const records = await activeRecordsFile();
+  if (records) return { shared: true, library: true, filePath: records };
+
   const settings = await readSettings();
   const filePath = String(settings.sharedFilePath || "");
   const shared = Boolean(settings.syncEnabled && filePath);
@@ -136,5 +158,25 @@ export const replaceProjects = async (incoming) => {
   rememberWrite(text, projects);
   return projects;
 };
+
+/**
+ * Rewrites the library's project records under the lock: `update` receives
+ * what is on disk (null when there is no file yet) and returns the new list.
+ */
+export const updateRecords = async (filePath, update) =>
+  withLock(`${filePath}.lock`, async () => {
+    let current = null;
+    try {
+      current = readProjectsText(await readTextWithRetry(filePath, 3));
+    } catch (err) {
+      if (err?.code !== "ENOENT") throw err;
+    }
+
+    const projects = normalizeProjects(await update(current));
+    const text = serializeProjects(projects);
+    await writeFileAtomic(filePath, text);
+    rememberWrite(text, projects);
+    return { projects, text };
+  });
 
 export const localDataPath = localDataJsonPath;

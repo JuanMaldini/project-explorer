@@ -1,0 +1,119 @@
+.facets {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 16px 12px 24px var(--page-gutter);
+  border-right: 1px solid var(--border);
+}
+
+.facets--loading {
+  color: var(--text-faint);
+}
+
+.facets__clear {
+  appearance: none;
+  align-self: flex-start;
+  margin-bottom: 6px;
+  padding: 5px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--brand-bright);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.facets__group {
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 6px;
+}
+
+.facets__group-title {
+  appearance: none;
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 2px;
+  border: 0;
+  background: none;
+  color: var(--text-faint);
+  cursor: pointer;
+}
+
+.facets__items {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.facets__item {
+  appearance: none;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.facets__item:hover:not(:disabled) {
+  background: var(--surface-2);
+}
+
+.facets__item:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.facets__item.is-active {
+  background: var(--brand-deep);
+  color: var(--brand-bright);
+}
+
+.facets__count {
+  color: var(--text-faint);
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+}
+
+.facets__item.is-active .facets__count {
+  color: inherit;
+}
+
+.facets__swatches {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 24px);
+  gap: 6px;
+  padding: 4px 2px;
+}
+
+.facets__swatch {
+  appearance: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid var(--border-strong);
+  background: var(--swatch);
+  cursor: pointer;
+}
+
+.facets__swatch.is-active {
+  border-color: var(--brand-bright);
+  box-shadow: var(--focus-ring);
+}
+
+.facets__project-search {
+  margin: 2px 0 6px;
+  padding: 6px 8px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  outline: none;
+}

@@ -1,0 +1,119 @@
+.library-gate {
+  height: 100%;
+  overflow-y: auto;
+  display: grid;
+  place-items: center;
+  padding: 40px var(--page-gutter);
+  background: radial-gradient(ellipse at top, var(--surface-2), var(--bg) 70%);
+}
+
+.library-gate__panel {
+  width: min(720px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 32px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-2);
+}
+
+.library-gate__logo {
+  width: 44px;
+  height: 44px;
+}
+
+.library-gate__title {
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.library-gate__lead {
+  color: var(--text-muted);
+  max-width: 62ch;
+}
+
+.library-gate code {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--surface-3);
+  color: var(--brand-bright);
+  font-size: 12.5px;
+}
+
+.library-gate__error {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid color-mix(in srgb, var(--danger) 45%, transparent);
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+  color: var(--text);
+  word-break: break-word;
+}
+
+.library-gate__options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 14px;
+}
+
+.library-gate__option {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+
+.library-gate__option p {
+  color: var(--text-muted);
+  flex: 1;
+}
+
+.library-gate .btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.library-gate__recent {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.library-gate__recent-row {
+  display: flex;
+  gap: 4px;
+}
+
+.library-gate__recent-item,
+.library-gate__forget {
+  appearance: none;
+  cursor: pointer;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: none;
+  padding: 7px 10px;
+  text-align: left;
+}
+
+.library-gate__recent-item {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.library-gate__recent-item:hover,
+.library-gate__forget:hover {
+  border-color: var(--border);
+  background: var(--surface-2);
+}
+
+.library-gate__forget {
+  color: var(--text-faint);
+}

@@ -5,6 +5,8 @@ import { net, protocol } from "electron";
 
 import { imageMimeType, isAbsoluteLocalPath, isImagePath } from "../lib/paths.js";
 import { getThumbnail } from "../lib/thumbnails.js";
+import { isPathInside } from "../../shared/library.js";
+import { getActiveLibraryPath, visionCacheDir } from "../vision/state.js";
 
 export const APP_IMAGE_SCHEME = "app-img";
 
@@ -59,6 +61,10 @@ const serveFile = async (filePath, mimeType) => {
 /**
  * app-img://thumb/<base64url(absolutePath)> — cached, downscaled preview
  * app-img://full/<base64url(absolutePath)>  — the original file
+ * app-img://lib/<base64url(absolutePath)>   — a file the vision section
+ *   generated (library thumbnails, local previews); refused anywhere else.
+ *   The vision section never asks for `thumb` on project files, because the
+ *   Windows Shell thumbnailer can leave Thumbs.db files in network folders.
  */
 export const registerAppImageProtocol = () => {
   protocol.handle(APP_IMAGE_SCHEME, async (request) => {
@@ -70,7 +76,7 @@ export const registerAppImageProtocol = () => {
     }
 
     const kind = url.hostname;
-    if (kind !== "thumb" && kind !== "full") return notFound("Unknown kind");
+    if (kind !== "thumb" && kind !== "full" && kind !== "lib") return notFound("Unknown kind");
 
     let filePath;
     try {
@@ -81,6 +87,13 @@ export const registerAppImageProtocol = () => {
 
     if (!filePath || !isAbsoluteLocalPath(filePath) || !isImagePath(filePath)) {
       return notFound("Rejected path");
+    }
+
+    if (kind === "lib") {
+      const library = getActiveLibraryPath();
+      const allowed =
+        (library && isPathInside(filePath, library)) || isPathInside(filePath, visionCacheDir());
+      if (!allowed) return notFound("Outside the library");
     }
 
     try {

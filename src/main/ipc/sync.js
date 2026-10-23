@@ -4,7 +4,7 @@ import path from "node:path";
 import { dialog, ipcMain } from "electron";
 
 import { readTextWithRetry, writeFileAtomic } from "../lib/atomicWrite.js";
-import { localDataPath, setBaseSnapshot } from "../lib/dataStore.js";
+import { activeRecordsFile, localDataPath, setBaseSnapshot } from "../lib/dataStore.js";
 import {
   forgetRecentFile,
   patchSettings,
@@ -16,14 +16,14 @@ import {
   readProjectsText,
   serializeProjects,
 } from "../../shared/projects.js";
-import { broadcastStatus, disableSync, startWatcher } from "../serverSync.js";
+import { broadcastStatus, disableSync, startWatcher, syncStatus } from "../serverSync.js";
 
-const describe = (settings) => ({
-  enabled: Boolean(settings.syncEnabled),
-  filePath: String(settings.sharedFilePath || ""),
-  fileName: path.basename(String(settings.sharedFilePath || "")),
-  recentFiles: settings.recentFiles ?? [],
-});
+/** Once the library keeps the projects, a loose shared file is never written again. */
+const assertNoLibraryRecords = async () => {
+  if (await activeRecordsFile()) {
+    throw new Error("This library keeps its own projects. Use Import to bring in another file.");
+  }
+};
 
 /** Refuses a file we cannot write to before committing to it. */
 const assertWritable = async (filePath) => {
@@ -50,6 +50,7 @@ const assertWritable = async (filePath) => {
  * not exist yet. Shared by the "choose a file" and "recent file" paths.
  */
 const connectTo = async (filePath, initialProjects) => {
+  await assertNoLibraryRecords();
   await assertWritable(filePath);
 
   try {
@@ -67,12 +68,11 @@ const connectTo = async (filePath, initialProjects) => {
 
   await broadcastStatus({ type: "enabled" });
 
-  const settings = await readSettings();
-  return { ...describe(settings), text };
+  return { ...(await syncStatus()), text };
 };
 
 export const registerSyncIpc = () => {
-  ipcMain.handle("sync-get-status", async () => describe(await readSettings()));
+  ipcMain.handle("sync-get-status", () => syncStatus());
 
   /**
    * One dialog for both cases: pick an existing .json in the shared folder, or
@@ -80,6 +80,7 @@ export const registerSyncIpc = () => {
    * dialog could only do the first.
    */
   ipcMain.handle("sync-choose-file", async (_event, initialProjects) => {
+    await assertNoLibraryRecords();
     const settings = await readSettings();
 
     const { canceled, filePath } = await dialog.showSaveDialog({
@@ -110,12 +111,13 @@ export const registerSyncIpc = () => {
   });
 
   ipcMain.handle("sync-forget-recent", async (_event, filePath) => {
-    const settings = await forgetRecentFile(filePath);
+    await forgetRecentFile(filePath);
     await broadcastStatus();
-    return describe(settings);
+    return syncStatus();
   });
 
   ipcMain.handle("sync-disconnect", async (_event, options) => {
+    await assertNoLibraryRecords();
     const copyToLocal = options?.copyToLocal !== false;
     const settings = await readSettings();
 
@@ -129,9 +131,9 @@ export const registerSyncIpc = () => {
       }
     }
 
-    const next = await disableSync();
+    await disableSync();
     setBaseSnapshot([]);
 
-    return { ...describe(next), text: copiedText };
+    return { ...(await syncStatus()), text: copiedText };
   });
 };

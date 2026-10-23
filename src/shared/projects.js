@@ -5,6 +5,7 @@
  */
 
 import { collectLabels, foldText, labelKey, parseLabels } from "./labels.js";
+import { extractProjectCode } from "./library.js";
 
 export { collectLabels, foldText, labelKey, parseLabels };
 
@@ -85,6 +86,18 @@ export const getImages = (project) => {
 
 export const getCoverImage = (project) => getImages(project)[0] ?? "";
 
+/**
+ * The `AAA000` code that ties a project to its renders in the vision index.
+ * Always derived (title first, then folder, then images), never typed in.
+ */
+export const getProjectCode = (project) => {
+  for (const text of [project?.title, project?.path, ...getImages(project)]) {
+    const code = extractProjectCode(text);
+    if (code) return code;
+  }
+  return "";
+};
+
 /* ------------------------------------------------------------ normalizing */
 
 export const normalizeProject = (project) => {
@@ -102,6 +115,7 @@ export const normalizeProject = (project) => {
     path: normalizeStoredPath(project.path),
     category: getCategories(project),
     tag: getTags(project),
+    code: getProjectCode(project),
   };
 };
 

@@ -5,10 +5,15 @@ import { normalizeProjects, readProjectsText } from "@shared/projects.js";
 const api = () => (typeof window !== "undefined" ? window.electronAPI : undefined);
 
 const EMPTY_STATUS = {
+  /** "library" (records inside the open library), "shared" (a loose .json) or "local". */
+  mode: "local",
   enabled: false,
   filePath: "",
   fileName: "",
   recentFiles: [],
+  libraryPath: "",
+  importSource: "",
+  lastImport: null,
 };
 
 /**
@@ -134,5 +139,41 @@ export const useLibrary = ({ getProjects, onRemoteProjects, showMessage }) => {
     }
   }, [reportError]);
 
-  return { ...status, connect, useRecent, forgetRecent, disconnect };
+  /**
+   * Moves a project list into the library (`sourcePath` empty = pick a file).
+   * The source is only read; resolves to the import summary, or null.
+   */
+  const importIntoLibrary = useCallback(
+    async (sourcePath = "") => {
+      try {
+        const result = await api()?.importIntoLibrary?.(sourcePath);
+        if (!result || result.cancelled) return null;
+        setStatus({ ...EMPTY_STATUS, ...result });
+        onRemoteProjects(readProjectsText(result.text), { imported: true });
+        return result.summary ?? null;
+      } catch (err) {
+        await reportError(err, "Could not import into the library");
+        return null;
+      }
+    },
+    [onRemoteProjects, reportError],
+  );
+
+  const startLibraryRecords = useCallback(async () => {
+    try {
+      applyResult(await api()?.startLibraryRecords?.());
+    } catch (err) {
+      await reportError(err, "Could not start the library's project list");
+    }
+  }, [applyResult, reportError]);
+
+  return {
+    ...status,
+    connect,
+    useRecent,
+    forgetRecent,
+    disconnect,
+    importIntoLibrary,
+    startLibraryRecords,
+  };
 };

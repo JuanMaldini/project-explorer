@@ -12,9 +12,24 @@ const DEFAULTS = {
   sharedFilePath: "",
   /** Recently used library files, most recent first. */
   recentFiles: [],
+  /** Folder of the vision library (has a `.projectexplorer` at its root). */
+  libraryPath: "",
+  /** Recently opened vision libraries, most recent first. */
+  recentLibraries: [],
 };
 
 const settingsPath = () => userDataPath("settings.json");
+
+const cleanList = (value) =>
+  (Array.isArray(value) ? value : [])
+    .map((entry) => String(entry ?? ""))
+    .filter(Boolean)
+    .slice(0, MAX_RECENT_FILES);
+
+const withRecent = (list, target) => [
+  target,
+  ...list.filter((entry) => entry.toLowerCase() !== target.toLowerCase()),
+];
 
 /**
  * Older versions stored a *folder* and assumed the file inside was called
@@ -34,12 +49,9 @@ const migrate = (raw) => {
   delete settings.serverSyncFolderPath;
   delete settings.serverSyncEnabled;
 
-  settings.recentFiles = (
-    Array.isArray(settings.recentFiles) ? settings.recentFiles : []
-  )
-    .map((entry) => String(entry ?? ""))
-    .filter(Boolean)
-    .slice(0, MAX_RECENT_FILES);
+  settings.recentFiles = cleanList(settings.recentFiles);
+  settings.recentLibraries = cleanList(settings.recentLibraries);
+  settings.libraryPath = String(settings.libraryPath ?? "");
 
   return settings;
 };
@@ -67,14 +79,7 @@ export const rememberRecentFile = async (filePath) => {
   if (!target) return readSettings();
 
   const settings = await readSettings();
-  const recentFiles = [
-    target,
-    ...settings.recentFiles.filter(
-      (entry) => entry.toLowerCase() !== target.toLowerCase(),
-    ),
-  ].slice(0, MAX_RECENT_FILES);
-
-  return writeSettings({ ...settings, recentFiles });
+  return writeSettings({ ...settings, recentFiles: withRecent(settings.recentFiles, target) });
 };
 
 export const forgetRecentFile = async (filePath) => {
@@ -84,6 +89,32 @@ export const forgetRecentFile = async (filePath) => {
   return writeSettings({
     ...settings,
     recentFiles: settings.recentFiles.filter(
+      (entry) => entry.toLowerCase() !== target,
+    ),
+  });
+};
+
+/** Makes `libraryPath` the active vision library and puts it first in the recents. */
+export const rememberLibrary = async (libraryPath) => {
+  const target = String(libraryPath ?? "").trim();
+  const settings = await readSettings();
+  if (!target) return writeSettings({ ...settings, libraryPath: "" });
+
+  return writeSettings({
+    ...settings,
+    libraryPath: target,
+    recentLibraries: withRecent(settings.recentLibraries, target),
+  });
+};
+
+export const forgetLibrary = async (libraryPath) => {
+  const target = String(libraryPath ?? "").trim().toLowerCase();
+  const settings = await readSettings();
+
+  return writeSettings({
+    ...settings,
+    libraryPath: settings.libraryPath.toLowerCase() === target ? "" : settings.libraryPath,
+    recentLibraries: settings.recentLibraries.filter(
       (entry) => entry.toLowerCase() !== target,
     ),
   });

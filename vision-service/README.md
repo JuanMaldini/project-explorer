@@ -1,0 +1,51 @@
+# vision-service
+
+Local Python service behind the **Vision** section of Project Explorer. It indexes
+renders from the project folders, analyses them on the GPU and answers searches.
+The Electron app starts it on its own the first time the section opens and stops
+it when the app closes.
+
+## Read-only rule
+
+Project folders and the server are **never written to**. Every write goes through
+`pe_vision/safe_io.py`, which only accepts:
+
+- the library folder (the one with a `.projectexplorer` file),
+- this PC's cache (`%LOCALAPPDATA%\ProjectExplorer`).
+
+It also explicitly refuses every scan root. Source images are only opened with `"rb"`.
+`tests/test_pipeline.py` compares every path, size and mtime of a source tree
+before and after a full indexing run.
+
+## Setup (once per PC)
+
+```
+npm run vision:setup        # = cd vision-service && uv sync  (Python 3.11, torch CUDA 13)
+```
+
+The models download on first use to `%LOCALAPPDATA%\ProjectExplorer\models` (~6 GB):
+
+- `google/siglip2-so400m-patch16-384`: embeddings for image/text search and zero-shot tags
+- `florence-community/Florence-2-large`: object detection with boxes, and captions
+
+## Pipeline (incremental, resumable)
+
+| Stage    | What it does                                                                                             |
+|----------|----------------------------------------------------------------------------------------------------------|
+| scan     | `os.scandir` of the roots; keeps images inside `preview/previews/final/finals`; project code `AAA000`      |
+| ingest   | reads each new or changed file once: hash, 512px thumbnail (library), 1536px preview (local), pHash, palette |
+| siglip   | 1152-d embedding per image (fp16)                                                                          |
+| zeroshot | setting, time, space, style, lighting, materials, objects from `config/taxonomy.json`; reads no images      |
+| florence | objects with boxes + detailed caption                                                                      |
+| groups   | the same render as preview, final or another version → one group                                           |
+| publish  | a self-contained copy of the DB in `<library>/db/`, for the other PCs                                       |
+
+Analysis is keyed by file *content*, so identical copies are analysed once.
+Editing the taxonomy only re-runs `zeroshot`.
+
+## Run / test by hand
+
+```
+uv run python -m pe_vision --port 0 --token dev     # prints PE_VISION_READY port=<n>
+npm run test:vision
+```

@@ -1,0 +1,36 @@
+.records-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  margin: 0 0 16px;
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--brand-mid);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+
+.records-banner__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font-size: 13px;
+}
+
+.records-banner__text span {
+  color: var(--text-muted);
+}
+
+.records-banner__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.records-banner .btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}

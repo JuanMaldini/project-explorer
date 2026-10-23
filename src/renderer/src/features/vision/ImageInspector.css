@@ -1,0 +1,241 @@
+.inspector {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+}
+
+.inspector__stage {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+}
+
+.inspector__frame {
+  flex: 1;
+  min-height: 0;
+  margin: 14px;
+  display: grid;
+  place-items: center;
+  container-type: size;
+}
+
+/* Exactly the image's aspect ratio, as large as the frame allows, so the
+   normalised (0..1) object boxes line up with the pixels. */
+.inspector__canvas {
+  position: relative;
+  width: min(100cqw, calc(100cqh * var(--ar)));
+  aspect-ratio: var(--ar);
+}
+
+.inspector__canvas img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.inspector__box {
+  position: absolute;
+  border: 2px solid var(--brand-bright);
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+}
+
+.inspector__box em {
+  position: absolute;
+  top: -1px;
+  left: -1px;
+  transform: translateY(-100%);
+  padding: 1px 5px;
+  background: var(--brand-bright);
+  color: #00151c;
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.inspector__toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.inspector__toolbar label {
+  margin-right: auto;
+}
+
+.inspector__toolbar .btn {
+  padding: 6px 12px;
+  margin: 0;
+}
+
+.inspector__side {
+  min-height: 0;
+  overflow-y: auto;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  border-left: 1px solid var(--border);
+}
+
+.inspector__muted {
+  color: var(--text-faint);
+}
+
+.inspector__error {
+  color: var(--danger);
+}
+
+.inspector__facts {
+  display: flex;
+  justify-content: space-between;
+  color: var(--text-muted);
+}
+
+.inspector__facts strong {
+  color: var(--brand-bright);
+}
+
+.inspector__caption {
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.inspector__tags {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.inspector__tags > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.inspector__chip {
+  appearance: none;
+  padding: 3px 9px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-2);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.inspector__chip:hover {
+  border-color: var(--brand-mid);
+}
+
+.inspector__chip.is-active {
+  background: var(--brand-deep);
+  border-color: var(--brand);
+  color: var(--brand-bright);
+}
+
+.inspector__palette {
+  height: 26px;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  gap: 0 !important;
+  flex-wrap: nowrap !important;
+}
+
+.inspector__palette button {
+  appearance: none;
+  border: 0;
+  background: var(--swatch);
+  cursor: pointer;
+}
+
+.inspector__file {
+  display: flex !important;
+  align-items: center;
+  gap: 6px !important;
+  flex-wrap: nowrap !important;
+  font-size: 12px;
+}
+
+.inspector__file.is-missing {
+  opacity: 0.5;
+}
+
+.inspector__path {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  direction: rtl;
+  text-align: left;
+  color: var(--text-muted);
+}
+
+.inspector__file button {
+  appearance: none;
+  flex: none;
+  padding: 2px 7px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: none;
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+.inspector__file button:hover {
+  border-color: var(--brand-mid);
+}
+
+.inspector__kind {
+  flex: none;
+  font-size: 10.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+
+.inspector__kind--final {
+  color: var(--success);
+}
+
+.inspector__kind--preview {
+  color: var(--warning);
+}
+
+.inspector__versions {
+  display: grid !important;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.inspector__versions button {
+  appearance: none;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  overflow: hidden;
+  background: none;
+  cursor: pointer;
+}
+
+.inspector__versions img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+}
+
+@media (max-width: 980px) {
+  .inspector {
+    grid-template-columns: 1fr;
+    overflow-y: auto;
+  }
+}

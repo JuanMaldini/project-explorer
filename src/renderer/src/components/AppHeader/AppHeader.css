@@ -129,6 +129,14 @@
   text-align: left;
 }
 
+.library-menu__note {
+  font-size: 12px;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .library-menu__row {
   display: flex;
   align-items: center;

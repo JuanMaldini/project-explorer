@@ -10,6 +10,78 @@ import { FALLBACK_IMAGE_SRC } from "@/lib/imageSrc";
 
 import "./AppHeader.css";
 
+const LTR = "\u200E";
+const fileName = (filePath) => String(filePath ?? "").split("\\").pop();
+
+const formatDate = (value) => {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "" : date.toLocaleString();
+};
+
+/**
+ * The projects live in the open library (`records/projects.json`). The old
+ * shared file can still be re-imported, which only reads it, to pick up what
+ * people on older versions of the app changed there.
+ */
+const LibraryRecordsMenu = ({ library, onImported, onClose }) => {
+  const ref = useRef(null);
+
+  useEffect(() => {
+    const onPointerDown = (event) => {
+      if (!ref.current?.contains(event.target)) onClose();
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    return () => document.removeEventListener("mousedown", onPointerDown);
+  }, [onClose]);
+
+  const last = library.lastImport;
+  const source = last?.source || library.importSource;
+
+  const importFrom = async (sourcePath) => {
+    onClose();
+    const summary = await library.importIntoLibrary(sourcePath);
+    if (summary) onImported(summary);
+  };
+
+  return (
+    <div className="library-menu" ref={ref}>
+      <div className="library-menu__section">
+        <span className="section-label">Projects stored in the library</span>
+        <p className="library-menu__current" title={library.filePath}>
+          {LTR}
+          {library.filePath}
+          {LTR}
+        </p>
+      </div>
+
+      {last ? (
+        <div className="library-menu__section">
+          <span className="section-label">Last import</span>
+          <p className="library-menu__note" title={last.source}>
+            {fileName(last.source)} · {formatDate(last.importedAt)} · {last.count} projects
+          </p>
+        </div>
+      ) : null}
+
+      <div className="library-menu__actions">
+        {source ? (
+          <button
+            type="button"
+            className="btn"
+            title={`Reads ${source} and applies what changed there since the last import`}
+            onClick={() => importFrom(source)}
+          >
+            Re-import {fileName(source)}
+          </button>
+        ) : null}
+        <button type="button" className="btn" onClick={() => importFrom("")}>
+          Import a file…
+        </button>
+      </div>
+    </div>
+  );
+};
+
 /** Recent libraries, so switching between them is two clicks. */
 const LibraryMenu = ({ library, onClose }) => {
   const ref = useRef(null);
@@ -92,12 +164,14 @@ const LibraryMenu = ({ library, onClose }) => {
 };
 
 const AppHeader = ({
+  viewSwitch = null,
   query,
   onQueryChange,
   onAdd,
   onExport,
   onImport,
   library,
+  onImported,
   onUndo,
   onRedo,
   canUndo,
@@ -108,16 +182,19 @@ const AppHeader = ({
   const [menuOpen, setMenuOpen] = useState(false);
 
   const syncVariant = library.enabled ? "sync-on" : library.filePath ? "sync-ready" : "sync-off";
-  const syncTitle = library.enabled
-    ? `Shared library\n${library.filePath}`
-    : "Local library — click to choose a shared file";
+  const inLibrary = library.mode === "library";
+  const syncTitle = inLibrary
+    ? `Projects stored in the library\n${library.filePath}`
+    : library.enabled
+      ? `Shared library\n${library.filePath}`
+      : "Local library — click to choose a shared file";
 
   return (
     <header className="app-header">
       <div className="app-header__brand">
         <img className="app-header__logo" src={FALLBACK_IMAGE_SRC} alt="" />
         <span className="app-header__wordmark">Project Explorer</span>
-
+        {viewSwitch}
       </div>
 
       <div className="app-header__search">
@@ -186,7 +263,14 @@ const AppHeader = ({
             variant={syncVariant}
             onClick={() => setMenuOpen((open) => !open)}
           />
-          {menuOpen ? (
+          {menuOpen && inLibrary ? (
+            <LibraryRecordsMenu
+              library={library}
+              onImported={onImported}
+              onClose={() => setMenuOpen(false)}
+            />
+          ) : null}
+          {menuOpen && !inLibrary ? (
             <LibraryMenu library={library} onClose={() => setMenuOpen(false)} />
           ) : null}
         </div>

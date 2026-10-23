@@ -1,0 +1,96 @@
+.indexer-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.indexer-panel__block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.indexer-panel__roots {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.indexer-panel__roots li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+
+.indexer-panel__roots li span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.indexer-panel__roots li button {
+  appearance: none;
+  border: 0;
+  background: none;
+  color: var(--text-faint);
+  cursor: pointer;
+}
+
+.indexer-panel__roots li button:hover {
+  color: var(--danger);
+}
+
+.indexer-panel__hint {
+  color: var(--text-muted);
+}
+
+.indexer-panel__add {
+  display: flex;
+  gap: 8px;
+}
+
+.indexer-panel input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg);
+  outline: none;
+}
+
+.indexer-panel input:focus {
+  border-color: var(--brand-mid);
+  box-shadow: var(--focus-ring);
+}
+
+.indexer-panel .btn {
+  padding: 7px 14px;
+}
+
+.indexer-panel .btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.indexer-panel__rules {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.indexer-panel__rules label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.indexer-panel__error {
+  color: var(--danger);
+}

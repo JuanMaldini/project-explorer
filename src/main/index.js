@@ -5,7 +5,9 @@ import { app } from "electron";
 import { registerDataIpc } from "./ipc/data.js";
 import { registerDialogIpc } from "./ipc/dialogs.js";
 import { registerMediaIpc } from "./ipc/media.js";
+import { registerRecordsIpc } from "./ipc/records.js";
 import { registerSyncIpc } from "./ipc/sync.js";
+import { registerVisionIpc } from "./ipc/vision.js";
 import {
   registerAppImageProtocol,
   registerAppImageScheme,
@@ -13,6 +15,7 @@ import {
 import { restoreSync, stopWatcher } from "./serverSync.js";
 import { pruneThumbnailCache } from "./lib/thumbnails.js";
 import { createWindow, getMainWindow } from "./window.js";
+import { stopService } from "./vision/sidecar.js";
 
 // Keep user data in a stable, predictable folder across versions.
 // PE_USER_DATA points it somewhere else, which is how a second library can be
@@ -47,7 +50,9 @@ if (!app.requestSingleInstanceLock()) {
     registerDataIpc();
     registerDialogIpc();
     registerMediaIpc();
+    registerRecordsIpc();
     registerSyncIpc();
+    registerVisionIpc();
 
     createWindow();
 
@@ -56,6 +61,7 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   app.on("window-all-closed", async () => {
+    stopService();
     await stopWatcher();
     app.quit();
   });

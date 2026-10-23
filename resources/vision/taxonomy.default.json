@@ -1,0 +1,164 @@
+{
+  "version": 1,
+  "groups": {
+    "setting": {
+      "label": "Ubicación",
+      "multi": false,
+      "items": [
+        { "id": "interior", "es": "Interior", "prompt": "an interior render of a room" },
+        { "id": "exterior", "es": "Exterior", "prompt": "an exterior render of a building facade" },
+        { "id": "aerial", "es": "Aérea", "prompt": "an aerial view render of buildings from above" },
+        { "id": "landscape", "es": "Paisajismo", "prompt": "a landscape render of a garden or park" }
+      ]
+    },
+    "time": {
+      "label": "Momento del día",
+      "multi": false,
+      "items": [
+        { "id": "day", "es": "Día", "prompt": "a scene in bright daylight" },
+        { "id": "dusk", "es": "Atardecer", "prompt": "a scene at sunset or dusk with warm low sun" },
+        { "id": "night", "es": "Noche", "prompt": "a scene at night with dark sky and artificial lights" },
+        { "id": "overcast", "es": "Nublado", "prompt": "a scene on an overcast cloudy day" }
+      ]
+    },
+    "space": {
+      "label": "Espacio",
+      "multi": true,
+      "items": [
+        { "id": "office", "es": "Oficina", "prompt": "an office with desks and workstations" },
+        { "id": "open_office", "es": "Open space", "prompt": "an open plan office with rows of workstations" },
+        { "id": "meeting_room", "es": "Sala de reuniones", "prompt": "a meeting room with a conference table" },
+        { "id": "private_office", "es": "Oficina privada", "prompt": "a private executive office" },
+        { "id": "collab", "es": "Área colaborativa", "prompt": "a collaborative lounge area in an office" },
+        { "id": "reception", "es": "Recepción", "prompt": "a reception lobby with a front desk" },
+        { "id": "lobby", "es": "Lobby", "prompt": "a large building lobby or entrance hall" },
+        { "id": "waiting_area", "es": "Sala de espera", "prompt": "a waiting area with rows of seats" },
+        { "id": "cafeteria", "es": "Cafetería", "prompt": "a cafeteria or break room with tables" },
+        { "id": "restaurant", "es": "Restaurante", "prompt": "a restaurant dining room" },
+        { "id": "bar", "es": "Bar", "prompt": "a bar with a counter and stools" },
+        { "id": "living_room", "es": "Living", "prompt": "a residential living room with sofas" },
+        { "id": "bedroom", "es": "Dormitorio", "prompt": "a bedroom with a bed" },
+        { "id": "kitchen", "es": "Cocina", "prompt": "a kitchen with cabinets and countertops" },
+        { "id": "bathroom", "es": "Baño", "prompt": "a bathroom with sink and shower" },
+        { "id": "retail", "es": "Local comercial", "prompt": "a retail store with product displays" },
+        { "id": "hotel", "es": "Hotel", "prompt": "a hotel room or hotel lobby" },
+        { "id": "classroom", "es": "Aula", "prompt": "a classroom or training room" },
+        { "id": "auditorium", "es": "Auditorio", "prompt": "an auditorium with tiered seating" },
+        { "id": "gym", "es": "Gimnasio", "prompt": "a gym with fitness equipment" },
+        { "id": "healthcare", "es": "Salud", "prompt": "a hospital or clinic room" },
+        { "id": "airport", "es": "Aeropuerto", "prompt": "an airport terminal or boarding gate" },
+        { "id": "corridor", "es": "Pasillo", "prompt": "a corridor or hallway" },
+        { "id": "terrace", "es": "Terraza", "prompt": "an outdoor terrace or balcony with furniture" },
+        { "id": "facade", "es": "Fachada", "prompt": "a building facade seen from the street" }
+      ]
+    },
+    "style": {
+      "label": "Estilo",
+      "multi": true,
+      "items": [
+        { "id": "modern", "es": "Moderno", "prompt": "modern contemporary interior design" },
+        { "id": "minimalist", "es": "Minimalista", "prompt": "minimalist interior design with clean lines" },
+        { "id": "industrial", "es": "Industrial", "prompt": "industrial style with exposed concrete, brick and ducts" },
+        { "id": "scandinavian", "es": "Escandinavo", "prompt": "scandinavian style with light wood and white walls" },
+        { "id": "biophilic", "es": "Biofílico", "prompt": "biophilic design with many plants and natural materials" },
+        { "id": "classic", "es": "Clásico", "prompt": "classic traditional interior with moldings" },
+        { "id": "luxury", "es": "Lujo", "prompt": "luxurious high-end interior with marble and gold" },
+        { "id": "rustic", "es": "Rústico", "prompt": "rustic style with raw wood and stone" },
+        { "id": "mid_century", "es": "Mid-century", "prompt": "mid-century modern furniture and design" },
+        { "id": "corporate", "es": "Corporativo", "prompt": "corporate office design with branding" },
+        { "id": "colorful", "es": "Colorido", "prompt": "bold colorful playful interior design" }
+      ]
+    },
+    "lighting": {
+      "label": "Iluminación",
+      "multi": true,
+      "items": [
+        { "id": "natural_light", "es": "Luz natural", "prompt": "a space lit by natural sunlight through large windows" },
+        { "id": "artificial_light", "es": "Luz artificial", "prompt": "a space lit by artificial ceiling lights" },
+        { "id": "warm_light", "es": "Luz cálida", "prompt": "warm yellow ambient lighting" },
+        { "id": "cool_light", "es": "Luz fría", "prompt": "cool white bluish lighting" },
+        { "id": "dramatic", "es": "Dramática", "prompt": "dramatic high contrast lighting with deep shadows" }
+      ]
+    },
+    "material": {
+      "label": "Materiales",
+      "multi": true,
+      "items": [
+        { "id": "wood", "es": "Madera", "prompt": "wooden surfaces and wood paneling" },
+        { "id": "marble", "es": "Mármol", "prompt": "polished marble surfaces" },
+        { "id": "concrete", "es": "Hormigón", "prompt": "exposed concrete walls or floors" },
+        { "id": "glass", "es": "Vidrio", "prompt": "large glass walls and glazing" },
+        { "id": "metal", "es": "Metal", "prompt": "metal and steel finishes" },
+        { "id": "brick", "es": "Ladrillo", "prompt": "exposed brick walls" },
+        { "id": "fabric", "es": "Tela", "prompt": "upholstered fabric furniture" },
+        { "id": "terrazzo", "es": "Terrazo", "prompt": "terrazzo floor" },
+        { "id": "tiles", "es": "Cerámica", "prompt": "ceramic tiles on walls or floor" },
+        { "id": "carpet_floor", "es": "Alfombra de piso", "prompt": "carpeted floor" },
+        { "id": "stone", "es": "Piedra", "prompt": "natural stone cladding" },
+        { "id": "greenery", "es": "Vegetación", "prompt": "lots of greenery and plants" }
+      ]
+    },
+    "objects": {
+      "label": "Objetos",
+      "multi": true,
+      "items": [
+        { "id": "chair", "es": "Silla", "aliases": ["chair", "office chair", "chairs", "stool", "bar stool"] },
+        { "id": "armchair", "es": "Sillón", "aliases": ["armchair", "lounge chair", "easy chair"] },
+        { "id": "sofa", "es": "Sofá", "aliases": ["sofa", "couch", "loveseat", "studio couch"] },
+        { "id": "desk", "es": "Escritorio", "aliases": ["desk", "workstation", "office desk", "computer desk"] },
+        { "id": "table", "es": "Mesa", "aliases": ["table", "dining table", "coffee table", "conference table", "side table"] },
+        { "id": "bed", "es": "Cama", "aliases": ["bed", "double bed"] },
+        { "id": "plant", "es": "Planta", "aliases": ["plant", "houseplant", "potted plant", "flowerpot", "tree"] },
+        { "id": "lamp", "es": "Lámpara", "aliases": ["lamp", "floor lamp", "table lamp", "pendant light", "chandelier", "light fixture", "lighting"] },
+        { "id": "window", "es": "Ventana", "aliases": ["window", "windows", "glass wall", "curtain wall"] },
+        { "id": "door", "es": "Puerta", "aliases": ["door", "glass door"] },
+        { "id": "shelf", "es": "Estantería", "aliases": ["shelf", "bookshelf", "bookcase", "shelving"] },
+        { "id": "cabinet", "es": "Mueble/Gabinete", "aliases": ["cabinet", "cupboard", "drawer", "storage", "kitchen cabinet", "locker"] },
+        { "id": "monitor", "es": "Monitor", "aliases": ["monitor", "computer monitor", "screen", "computer", "laptop"] },
+        { "id": "tv", "es": "TV", "aliases": ["television", "tv", "display"] },
+        { "id": "rug", "es": "Alfombra", "aliases": ["rug", "carpet", "mat"] },
+        { "id": "curtain", "es": "Cortina", "aliases": ["curtain", "blinds", "window blind"] },
+        { "id": "painting", "es": "Cuadro", "aliases": ["painting", "picture frame", "artwork", "poster", "wall art"] },
+        { "id": "cushion", "es": "Almohadón", "aliases": ["cushion", "pillow", "throw pillow"] },
+        { "id": "counter", "es": "Mostrador", "aliases": ["counter", "countertop", "reception desk", "bar counter", "kitchen island"] },
+        { "id": "sink", "es": "Bacha", "aliases": ["sink", "washbasin", "faucet"] },
+        { "id": "mirror", "es": "Espejo", "aliases": ["mirror"] },
+        { "id": "stairs", "es": "Escalera", "aliases": ["stairs", "staircase", "stairway"] },
+        { "id": "person", "es": "Persona", "aliases": ["person", "man", "woman", "people"] },
+        { "id": "car", "es": "Auto", "aliases": ["car", "vehicle", "truck"] },
+        { "id": "bench", "es": "Banco", "aliases": ["bench"] },
+        { "id": "partition", "es": "Divisor/Mampara", "aliases": ["partition", "room divider", "acoustic panel", "glass partition"] },
+        { "id": "ceiling_baffle", "es": "Cielorraso acústico", "aliases": ["baffle", "acoustic ceiling", "ceiling panel"] }
+      ]
+    }
+  },
+  "colors": [
+    { "id": "white", "es": "Blanco", "hex": "#f2f2f0" },
+    { "id": "offwhite", "es": "Crema", "hex": "#e8dfcc" },
+    { "id": "beige", "es": "Beige", "hex": "#c8b89a" },
+    { "id": "lightgray", "es": "Gris claro", "hex": "#b9bcbf" },
+    { "id": "gray", "es": "Gris", "hex": "#7d8084" },
+    { "id": "darkgray", "es": "Gris oscuro", "hex": "#45474a" },
+    { "id": "black", "es": "Negro", "hex": "#151515" },
+    { "id": "lightwood", "es": "Madera clara", "hex": "#c99b6a" },
+    { "id": "wood", "es": "Madera", "hex": "#8e5f3a" },
+    { "id": "darkwood", "es": "Madera oscura", "hex": "#4e3322" },
+    { "id": "brown", "es": "Marrón", "hex": "#6b4a32" },
+    { "id": "terracotta", "es": "Terracota", "hex": "#b5603d" },
+    { "id": "red", "es": "Rojo", "hex": "#b8262c" },
+    { "id": "pink", "es": "Rosa", "hex": "#e0a3ad" },
+    { "id": "orange", "es": "Naranja", "hex": "#e07b2a" },
+    { "id": "yellow", "es": "Amarillo", "hex": "#e3c33b" },
+    { "id": "mustard", "es": "Mostaza", "hex": "#c49a2c" },
+    { "id": "olive", "es": "Oliva", "hex": "#7b7a3c" },
+    { "id": "green", "es": "Verde", "hex": "#3f8a4a" },
+    { "id": "sage", "es": "Verde salvia", "hex": "#9fae8f" },
+    { "id": "darkgreen", "es": "Verde oscuro", "hex": "#24452e" },
+    { "id": "teal", "es": "Verde azulado", "hex": "#2b7f7c" },
+    { "id": "lightblue", "es": "Celeste", "hex": "#9cc4df" },
+    { "id": "blue", "es": "Azul", "hex": "#2d5fa6" },
+    { "id": "navy", "es": "Azul marino", "hex": "#1d2a4a" },
+    { "id": "purple", "es": "Violeta", "hex": "#6a4b8c" },
+    { "id": "gold", "es": "Dorado", "hex": "#b8963e" }
+  ]
+}

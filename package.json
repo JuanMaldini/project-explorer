@@ -20,7 +20,9 @@
     "dist:win": "npm run build && cross-env CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --win nsis",
     "dist:win:dir": "npm run build && cross-env CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --win dir",
     "test": "node --test src/shared/*.test.mjs",
-    "migrate:library": "node scripts/migrate-library.mjs"
+    "migrate:library": "node scripts/migrate-library.mjs",
+    "vision:setup": "cd vision-service && uv sync",
+    "test:vision": "cd vision-service && uv run pytest -q"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^4.3.4",

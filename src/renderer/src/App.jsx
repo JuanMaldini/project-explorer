@@ -15,6 +15,7 @@ import FilterBar from "@/components/FilterBar/FilterBar";
 import ProjectDetailModal from "@/components/Modal/ProjectDetailModal";
 import ProjectModal from "@/components/Modal/ProjectModal";
 import ProjectCard from "@/components/ProjectCard/ProjectCard";
+import RecordsBanner from "@/components/RecordsBanner/RecordsBanner";
 import { EmptyState, SkeletonGrid } from "@/components/ui/States";
 import { ToastStack, useToasts } from "@/components/ui/Toast";
 import { TickerContext, useSharedTicker } from "@/hooks/useImageTicker";
@@ -35,7 +36,7 @@ const EMPTY_HEALTH = {
 /** Cap on how many images we ask the main process to prepare in advance. */
 const WARM_LIMIT = 150;
 
-const App = () => {
+const App = ({ hidden = false, viewSwitch = null }) => {
   const [query, setQuery] = useState("");
   const [selectedCategories, setSelectedCategories] = useState([]);
   const [selectedTags, setSelectedTags] = useState([]);
@@ -103,9 +104,9 @@ const App = () => {
   /* ---------------------------------------------------------- library file */
 
   const handleRemoteProjects = useCallback(
-    (remote) => {
+    (remote, { imported = false } = {}) => {
       adoptExternal(remote);
-      notify({ message: "Updated from the shared library", duration: 3000 });
+      if (!imported) notify({ message: "Updated from the shared library", duration: 3000 });
     },
     [adoptExternal, notify],
   );
@@ -155,6 +156,17 @@ const App = () => {
     setOnlyBroken(false);
   }, []);
 
+  const handleImported = useCallback(
+    ({ added = 0, updated = 0, removed = 0 }) => {
+      clearFilters();
+      notify({
+        message: `Library updated: ${added} added, ${updated} changed, ${removed} removed`,
+        duration: 5000,
+      });
+    },
+    [clearFilters, notify],
+  );
+
   /* ------------------------------------------------------------ prefetching */
 
   // Tell the main process which images are about to be needed so the carousel
@@ -181,7 +193,7 @@ const App = () => {
   /* ------------------------------------------------------------ auto-loop */
 
   // Everything stops while a dialog is open: nothing should move behind it.
-  const tick = useSharedTicker({ paused: Boolean(modal) });
+  const tick = useSharedTicker({ paused: Boolean(modal) || hidden });
 
   /* --------------------------------------------------------------- actions */
 
@@ -284,16 +296,21 @@ const App = () => {
     recheck();
   }, [recheck]);
 
-  useShortcuts({
-    onUndo: undo,
-    onRedo: redo,
-    onAdd: openAdd,
-    onEscape: () => {
-      if (!modal) return false;
-      closeModal();
-      return true;
-    },
-  });
+  // While the vision section is in front, its keys are its own.
+  useShortcuts(
+    hidden
+      ? {}
+      : {
+          onUndo: undo,
+          onRedo: redo,
+          onAdd: openAdd,
+          onEscape: () => {
+            if (!modal) return false;
+            closeModal();
+            return true;
+          },
+        },
+  );
 
   /* ----------------------------------------------------------------- view */
 
@@ -352,14 +369,16 @@ const App = () => {
 
   return (
     <TickerContext.Provider value={tick}>
-      <div className="app">
+      <div className="app" hidden={hidden}>
         <AppHeader
+          viewSwitch={viewSwitch}
           query={query}
           onQueryChange={setQuery}
           onAdd={openAdd}
           onExport={handleExport}
           onImport={handleImport}
           library={library}
+          onImported={handleImported}
           onUndo={undo}
           onRedo={redo}
           canUndo={canUndo}
@@ -369,6 +388,8 @@ const App = () => {
         />
 
         <main className="app__main">
+          <RecordsBanner library={library} onImported={handleImported} />
+
           <FilterBar
             tags={tags}
             categories={categories}

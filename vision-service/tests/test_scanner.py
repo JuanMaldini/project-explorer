@@ -1,0 +1,64 @@
+from pathlib import Path
+
+from pe_vision.library import ScanConfig, extract_code
+from pe_vision.scanner import scan
+
+
+def config_for(root):
+    return ScanConfig.from_json({"roots": [str(root)], "excludeFolders": ["textures"]})
+
+
+def test_extract_code():
+    assert extract_code("Preview ARC029-Sala de Espera-View 2.jpg") == "ARC029"
+    assert extract_code("GLO004-TED MOUDIS") == "GLO004"
+    assert extract_code("XARC029") == ""
+    assert extract_code("ARC0291") == ""
+    assert extract_code("nothing here") == ""
+
+
+def test_scan_finds_only_preview_and_final_images(source_tree):
+    found = {Path(f.path).name: f for f in scan(config_for(source_tree))}
+    assert set(found) == {"Preview ARC029-View 1.jpg", "ARC029-View 1.tif", "office.png", "no-code.jpg"}
+
+    assert found["Preview ARC029-View 1.jpg"].kind == "preview"
+    assert found["ARC029-View 1.tif"].kind == "final"
+    assert found["office.png"].kind == "preview"  # nested below previews/
+    assert found["no-code.jpg"].kind == "final"
+
+
+def test_scan_assigns_projects(source_tree):
+    found = {Path(f.path).name: f for f in scan(config_for(source_tree))}
+    arc = found["ARC029-View 1.tif"]
+    assert arc.project_code == "ARC029"
+    assert Path(arc.project_dir).name == "ARC029- Sala de Espera"
+
+    glo = found["office.png"]
+    assert glo.project_code == "GLO004"
+    # The folder with the code wins over the "2024" level above it.
+    assert Path(glo.project_dir).name == "GLO004-TED Offices"
+
+    loose = found["no-code.jpg"]
+    assert loose.project_code == ""
+    assert Path(loose.project_dir).name == "Misc"
+
+
+def test_scan_reports_unreachable_root(tmp_path):
+    errors = []
+    assert list(scan(config_for(tmp_path / "missing"), errors_out=errors)) == []
+    assert errors
+
+
+def test_folder_rule_ignores_case_and_number(tmp_path):
+    for folder in ["PREVIEW", "Previews", "Final", "FINALES", "Finals", "previewing"]:
+        target = tmp_path / "ABC001-Job" / folder
+        target.mkdir(parents=True)
+        (target / f"ABC001 {folder}.jpg").write_bytes(b"x")
+
+    found = {Path(f.path).parent.name: f.kind for f in scan(config_for(tmp_path))}
+    assert found == {
+        "PREVIEW": "preview",
+        "Previews": "preview",
+        "Final": "final",
+        "FINALES": "final",
+        "Finals": "final",
+    }

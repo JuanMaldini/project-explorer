@@ -27,18 +27,12 @@ const cacheKey = (absPath, stat) =>
     .update(`${absPath}|${stat.mtimeMs}|${stat.size}|${THUMB_MAX}`)
     .digest("hex");
 
+/**
+ * Decodes the image ourselves, which only reads the file. The Windows Shell
+ * thumbnailer is deliberately not used: on network folders it can leave
+ * Thumbs.db files behind, and project folders must never be written to.
+ */
 const renderThumbnail = async (absPath) => {
-  // Fast path: the OS thumbnail provider (Windows Shell / Quick Look).
-  try {
-    const shellThumb = await nativeImage.createThumbnailFromPath(absPath, {
-      width: THUMB_MAX,
-      height: THUMB_MAX,
-    });
-    if (shellThumb && !shellThumb.isEmpty()) return shellThumb;
-  } catch {
-    // Not every format/host supports it: fall through to decoding ourselves.
-  }
-
   const full = nativeImage.createFromPath(absPath);
   if (full.isEmpty()) return null;
 

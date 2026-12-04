@@ -1,8 +1,6 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 
 import "./FacetsPanel.css";
-
-const KIND_LABELS = { final: "Finals", preview: "Previews", other: "Renders" };
 
 const Group = ({ title, children, defaultOpen = true }) => {
   const [open, setOpen] = useState(defaultOpen);
@@ -30,16 +28,11 @@ const Item = ({ label, count, active, onClick }) => (
   </button>
 );
 
-/** Filters from the taxonomy, colours, projects and preview/final, with counts. */
+/**
+ * What is in the image: taxonomy groups (space, program, style, objects...) and
+ * colours, with counts. Project and preview/final are not offered as filters.
+ */
 const FacetsPanel = ({ facets, search }) => {
-  const [projectQuery, setProjectQuery] = useState("");
-
-  const projects = useMemo(() => {
-    const needle = projectQuery.trim().toUpperCase();
-    const list = facets?.projects ?? [];
-    return needle ? list.filter((p) => p.code.includes(needle)) : list;
-  }, [facets, projectQuery]);
-
   if (!facets) return <aside className="facets facets--loading">Loading filters…</aside>;
 
   const { filters } = search;
@@ -54,19 +47,12 @@ const FacetsPanel = ({ facets, search }) => {
         </button>
       ) : null}
 
-      <Group title="Type">
-        {Object.entries(KIND_LABELS).map(([kind, label]) =>
-          facets.kinds?.[kind] ? (
-            <Item
-              key={kind}
-              label={label}
-              count={facets.kinds[kind]}
-              active={filters.kinds.includes(kind)}
-              onClick={() => search.toggleIn("kinds", kind)}
-            />
-          ) : null,
-        )}
-      </Group>
+      {!facets.groups.some((group) => group.items.some((item) => item.count)) ? (
+        <p className="facets__empty">
+          The filters (space, program, style, objects, materials, colours…) appear once the
+          indexer has analysed the images. Reading files alone does not create them.
+        </p>
+      ) : null}
 
       {facets.groups.map((group) => {
         const items = group.items
@@ -110,24 +96,6 @@ const FacetsPanel = ({ facets, search }) => {
         </div>
       </Group>
 
-      <Group title={`Projects (${facets.projects.length})`} defaultOpen={false}>
-        <input
-          className="facets__project-search"
-          value={projectQuery}
-          onChange={(event) => setProjectQuery(event.target.value)}
-          placeholder="ARC029…"
-          spellCheck={false}
-        />
-        {projects.slice(0, 200).map((project) => (
-          <Item
-            key={project.code}
-            label={project.code}
-            count={project.n}
-            active={filters.projects.includes(project.code)}
-            onClick={() => search.toggleIn("projects", project.code)}
-          />
-        ))}
-      </Group>
     </aside>
   );
 };

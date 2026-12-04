@@ -12,10 +12,23 @@
   color: var(--text-faint);
 }
 
+/* Fixed-height slot at the top of the panel; stays visible while the list scrolls. */
+.facets__clear-slot {
+  position: sticky;
+  top: -16px;
+  z-index: 1;
+  flex: none;
+  display: flex;
+  align-items: center;
+  height: 36px;
+  margin: -16px 0 4px;
+  padding-top: 16px;
+  box-sizing: content-box;
+  background: var(--bg, var(--surface));
+}
+
 .facets__clear {
   appearance: none;
-  align-self: flex-start;
-  margin-bottom: 6px;
   padding: 5px 10px;
   border: 1px solid var(--border);
   border-radius: 999px;
@@ -118,9 +131,3 @@
   outline: none;
 }
 
-.facets__empty {
-  margin: 0;
-  font-size: 12px;
-  line-height: 1.5;
-  opacity: 0.75;
-}

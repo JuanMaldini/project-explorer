@@ -41,18 +41,15 @@ const FacetsPanel = ({ facets, search }) => {
 
   return (
     <aside className="facets">
-      {activeCount ? (
-        <button type="button" className="facets__clear" onClick={search.clearFilters}>
-          Clear {activeCount} filter{activeCount > 1 ? "s" : ""}
-        </button>
-      ) : null}
+      {/* Always present, so the list below never moves when a filter turns on or off. */}
+      <div className="facets__clear-slot">
+        {activeCount ? (
+          <button type="button" className="facets__clear" onClick={search.clearFilters}>
+            Clear {activeCount} filter{activeCount > 1 ? "s" : ""}
+          </button>
+        ) : null}
+      </div>
 
-      {!facets.groups.some((group) => group.items.some((item) => item.count)) ? (
-        <p className="facets__empty">
-          The filters (space, program, style, objects, materials, colours…) appear once the
-          indexer has analysed the images. Reading files alone does not create them.
-        </p>
-      ) : null}
 
       {facets.groups.map((group) => {
         const items = group.items

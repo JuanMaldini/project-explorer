@@ -45,6 +45,13 @@ export const DEFAULT_SCAN_CONFIG = {
     "test", "fondo*", "background*", "mascara*", "grabviewport*", "texture", "modellib", "*.fbm",
     "pases*", "passes*", "render elements*", "elementos*",
   ],
+  /** Image files skipped by name (render passes next to the renders); "*" is any text. */
+  excludeFiles: [
+    "*_light_*", "*mask*", "*(unassigned)*", "*_rest*", "*zdepth*", "*reflection*",
+    "*refraction*", "*specular*", "*wirecolor*", "*alpha*",
+    // Pass names written by the renderers (FStorm, Corona, V-Ray).
+    "*fstorm*", "*_cshading_*", "*_cgeometry_*", "*_cmasking_*", "*_clighting_*", "*.vray*", "*_vray*",
+  ],
   /** A run of at least this many numbered frames in one folder is one animation shot... */
   sequenceMinFrames: 24,
   /** ...indexed by this many evenly spread frames (first, middle, last). */
@@ -137,6 +144,7 @@ export const normalizeScanConfig = (raw) => {
     excludeFolders: list(source.excludeFolders, DEFAULT_SCAN_CONFIG.excludeFolders).map((v) =>
       v.toLowerCase(),
     ),
+    excludeFiles: list(source.excludeFiles, DEFAULT_SCAN_CONFIG.excludeFiles).map((v) => v.toLowerCase()),
     includeMatch: source.includeMatch === "exact" ? "exact" : DEFAULT_SCAN_CONFIG.includeMatch,
     sequenceMinFrames: count(source.sequenceMinFrames, DEFAULT_SCAN_CONFIG.sequenceMinFrames, 2),
     sequenceSamples: count(source.sequenceSamples, DEFAULT_SCAN_CONFIG.sequenceSamples, 1),

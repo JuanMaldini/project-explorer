@@ -19,7 +19,7 @@ from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from dataclasses import dataclass
 from typing import Callable, Iterator
 
-from .library import ScanConfig, extract_code, is_excluded
+from .library import ScanConfig, extract_code, is_excluded, is_excluded_file
 
 
 @dataclass(frozen=True)
@@ -123,6 +123,7 @@ def _list(entry: _Dir, config: ScanConfig, count_outside: bool = False):
     errors: list[str] = []
     outside_images = outside_bytes = 0
     outside_sample = ""
+    excluded_files: list[str] = []
     try:
         with os.scandir(entry.path) as it:
             for item in it:
@@ -159,6 +160,9 @@ def _list(entry: _Dir, config: ScanConfig, count_outside: bool = False):
                         ext = os.path.splitext(name)[1].lower()
                         if ext not in config.extensions or name.startswith(("._", "~")):
                             continue
+                        if is_excluded_file(name, config):
+                            excluded_files.append(item.path)
+                            continue
                         stat = item.stat(follow_symlinks=False)
                         files.append(
                             Found(
@@ -189,7 +193,7 @@ def _list(entry: _Dir, config: ScanConfig, count_outside: bool = False):
     sequences = skipped = 0
     if len(files) >= config.sequence_min_frames:
         files, sequences, skipped = collapse_sequences(files, config.sequence_min_frames, config.sequence_samples)
-    return subdirs, files, errors, outside, (sequences, skipped)
+    return subdirs, files, errors, outside, (sequences, skipped), excluded_files
 
 
 @dataclass
@@ -210,6 +214,7 @@ def scan(
     progress: Callable[[ScanProgress], None] | None = None,
     errors_out: list[str] | None = None,
     outside_out: list[Outside] | None = None,
+    excluded_out: list[str] | None = None,
 ) -> Iterator[Found]:
     """Yields every matching image under the configured roots.
 
@@ -246,7 +251,9 @@ def scan(
                 return
             done, pending = wait(pending, return_when=FIRST_COMPLETED)
             for future in done:
-                subdirs, files, errs, outside, (sequences, skipped) = future.result()
+                subdirs, files, errs, outside, (sequences, skipped), excluded = future.result()
+                if excluded_out is not None:
+                    excluded_out.extend(excluded)
                 state.sequences += sequences
                 state.frames_skipped += skipped
                 if outside is not None and outside_out is not None:

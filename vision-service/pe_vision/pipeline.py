@@ -263,6 +263,7 @@ class Indexer:
         projects: dict[str, dict] = {}
         errors: list[str] = []
         outside: list[Outside] = []
+        excluded_files: list[str] = []
 
         last: list[ScanProgress] = []
 
@@ -271,7 +272,8 @@ class Indexer:
             last[:] = [p]
 
         for found in scan(
-            library.scan, cancel=self._cancel, progress=progress, errors_out=errors, outside_out=outside
+            library.scan, cancel=self._cancel, progress=progress, errors_out=errors, outside_out=outside,
+            excluded_out=excluded_files,
         ):
             key = found.project_code or os.path.basename(found.project_dir) or "(no project)"
             entry = projects.setdefault(
@@ -296,6 +298,8 @@ class Indexer:
             "sequences": last[0].sequences if last else 0,
             "sequenceSamples": sum(r["sequenceFrames"] for r in rows),
             "framesSkipped": last[0].frames_skipped if last else 0,
+            "excludedFiles": len(excluded_files),
+            "excludedFilesSample": excluded_files[:: max(1, len(excluded_files) // 300)][:300],
             "outsideImages": sum(o.images for o in outside),
             "outsideBytes": sum(o.bytes for o in outside),
             "outsideFolders": len(outside),
@@ -318,6 +322,7 @@ class Indexer:
             "includeMatch": library.scan.include_match,
             "excludeFolders": sorted(library.scan.exclude_folders) + list(library.scan.exclude_patterns),
             "extensions": sorted(library.scan.extensions),
+            "excludeFiles": list(library.scan.exclude_files),
             "summary": {**self.state.summary, "byProject": rows},
             "errors": errors,
         }

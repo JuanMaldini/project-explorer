@@ -38,6 +38,13 @@ DEFAULT_SCAN = {
         "test", "fondo*", "background*", "mascara*", "grabviewport*", "texture", "modellib", "*.fbm",
         "pases*", "passes*", "render elements*", "elementos*",
     ],
+    # Image files skipped by name (render passes saved next to the renders). "*" is any text.
+    "excludeFiles": [
+        "*_light_*", "*mask*", "*(unassigned)*", "*_rest*", "*zdepth*", "*reflection*",
+        "*refraction*", "*specular*", "*wirecolor*", "*alpha*",
+        # Pass names written by the renderers (FStorm, Corona, V-Ray).
+        "*fstorm*", "*_cshading_*", "*_cgeometry_*", "*_cmasking_*", "*_clighting_*", "*.vray*", "*_vray*",
+    ],
     # Animation frame sequences (CAM01_0000.png, CAM01_0001.png, ...): a folder run of at
     # least `sequenceMinFrames` numbered files is one shot, indexed by `sequenceSamples` frames.
     "sequenceMinFrames": 24,
@@ -83,6 +90,7 @@ class ScanConfig:
     extensions: set[str]
     exclude_folders: set[str]
     exclude_patterns: tuple[str, ...] = ()
+    exclude_files: tuple[str, ...] = ()
     sequence_min_frames: int = 24
     sequence_samples: int = 3
     include_words: tuple[str, ...] = ()
@@ -98,6 +106,7 @@ class ScanConfig:
             extensions={e if e.startswith(".") else "." + e for e in low(merged["extensions"])},
             exclude_folders={e for e in low(merged["excludeFolders"]) if "*" not in e},
             exclude_patterns=tuple(sorted(e for e in low(merged["excludeFolders"]) if "*" in e)),
+            exclude_files=tuple(sorted(low(merged.get("excludeFiles") or []))),
             include_words=tuple(sorted(low(merged["includeFolders"]))),
             include_match="exact" if merged.get("includeMatch") == "exact" else "contains",
             sequence_min_frames=max(2, int(merged.get("sequenceMinFrames") or 24)),
@@ -111,6 +120,14 @@ def is_excluded(name: str, config: "ScanConfig") -> bool:
     if low in config.exclude_folders:
         return True
     return any(fnmatch.fnmatchcase(low, pattern) for pattern in config.exclude_patterns)
+
+
+def is_excluded_file(name: str, config: "ScanConfig") -> bool:
+    """File-name patterns, matched against the name without its extension, any case."""
+    if not config.exclude_files:
+        return False
+    stem = os.path.splitext(name)[0].lower()
+    return any(fnmatch.fnmatchcase(stem, pattern) for pattern in config.exclude_files)
 
 
 @dataclass

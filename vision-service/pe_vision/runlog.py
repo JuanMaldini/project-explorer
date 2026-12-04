@@ -71,6 +71,7 @@ def dry_run_text(report: dict) -> str:
         f" ({s.get('sequenceSamples', 0):,} sampled frames indexed, {s.get('framesSkipped', 0):,} frames left out)",
         f"Not indexed (outside include folders): {s['outsideImages']:,} images"
         f" in {s['outsideFolders']:,} folders ({_size(s['outsideBytes'])})",
+        f"Skipped by file name ({', '.join(report.get('excludeFiles') or [])}): {s.get('excludedFiles', 0):,}",
         f"Problems: {len(report['errors']):,}",
         "",
         "== By project (finals / previews / other / size)",
@@ -84,6 +85,8 @@ def dry_run_text(report: dict) -> str:
         lines.append(f"{row['images']:>6}  {_size(row['bytes']):>9}  {row['folder']}   e.g. {row['sample']}")
     if report["errors"]:
         lines += ["", "== Problems"] + report["errors"][:500]
+    if s.get("excludedFilesSample"):
+        lines += ["", "== Sample of files skipped by name"] + s["excludedFilesSample"]
     return "\n".join(lines) + "\n"
 
 

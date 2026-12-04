@@ -133,3 +133,19 @@ def test_project_folder_name_does_not_count(tmp_path):
         for f in scan(ScanConfig.from_json({"roots": [str(tmp_path / "jobs")]}))
     )
     assert kept == ["Final", "Final/CAMARA 1"]
+
+
+def test_render_pass_files_are_skipped(tmp_path):
+    from pe_vision.library import ScanConfig
+    from pe_vision.scanner import scan
+
+    final = tmp_path / "jobs" / "MOH011- Area Rug" / "Finales" / "OPCION 1"
+    final.mkdir(parents=True)
+    for name in ["MOH011 - Room 1.tif", "MOH011 - Room 1_Wardrobe_light_03.tif", "Room 1_Floor_Mask.png",
+                 "1_Rest (unassigned).tif", "Room_ZDepth.png", "MOH011 - Room 2 Op.1.tif"]:
+        (final / name).write_bytes(b"x")
+    skipped = []
+    kept = sorted(os.path.basename(f.path) for f in scan(
+        ScanConfig.from_json({"roots": [str(tmp_path / "jobs")]}), excluded_out=skipped))
+    assert kept == ["MOH011 - Room 1.tif", "MOH011 - Room 2 Op.1.tif"]
+    assert len(skipped) == 4

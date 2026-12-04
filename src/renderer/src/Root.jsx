@@ -13,8 +13,9 @@ import { useVisionLibrary } from "@/features/vision/useVisionLibrary";
  */
 const Root = () => {
   const library = useVisionLibrary();
-  const [view, setView] = useState("projects");
-  const [visionOpened, setVisionOpened] = useState(false);
+  // The app opens on Vision; Projects stays mounted behind it.
+  const [view, setView] = useState("vision");
+  const [visionOpened, setVisionOpened] = useState(true);
 
   if (!library.ready) return null;
   if (!library.library || library.switching) return <LibraryGate library={library} />;

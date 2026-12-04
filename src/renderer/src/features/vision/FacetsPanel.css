@@ -12,32 +12,6 @@
   color: var(--text-faint);
 }
 
-/* Fixed-height slot at the top of the panel; stays visible while the list scrolls. */
-.facets__clear-slot {
-  position: sticky;
-  top: -16px;
-  z-index: 1;
-  flex: none;
-  display: flex;
-  align-items: center;
-  height: 36px;
-  margin: -16px 0 4px;
-  padding-top: 16px;
-  box-sizing: content-box;
-  background: var(--bg, var(--surface));
-}
-
-.facets__clear {
-  appearance: none;
-  padding: 5px 10px;
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  background: var(--surface-2);
-  color: var(--brand-bright);
-  font-size: 12px;
-  cursor: pointer;
-}
-
 .facets__group {
   border-bottom: 1px solid var(--border);
   padding-bottom: 6px;

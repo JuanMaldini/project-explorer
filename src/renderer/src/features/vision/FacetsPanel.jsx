@@ -36,19 +36,9 @@ const FacetsPanel = ({ facets, search }) => {
   if (!facets) return <aside className="facets facets--loading">Loading filters…</aside>;
 
   const { filters } = search;
-  const activeCount =
-    filters.tags.length + filters.colors.length + filters.projects.length + filters.kinds.length;
 
   return (
     <aside className="facets">
-      {/* Always present, so the list below never moves when a filter turns on or off. */}
-      <div className="facets__clear-slot">
-        {activeCount ? (
-          <button type="button" className="facets__clear" onClick={search.clearFilters}>
-            Clear {activeCount} filter{activeCount > 1 ? "s" : ""}
-          </button>
-        ) : null}
-      </div>
 
 
       {facets.groups.map((group) => {

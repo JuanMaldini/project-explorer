@@ -2,14 +2,39 @@ import { useState } from "react";
 
 import "./FacetsPanel.css";
 
-const Group = ({ title, children, defaultOpen = true }) => {
-  const [open, setOpen] = useState(defaultOpen);
+/**
+ * A collapsible filter group, closed at first. The title shows how many of its
+ * filters are selected; clicking that number deselects them.
+ */
+const Group = ({ title, selected = 0, onClear, children }) => {
+  const [open, setOpen] = useState(false);
   return (
     <section className={`facets__group ${open ? "is-open" : ""}`}>
-      <button type="button" className="facets__group-title" onClick={() => setOpen(!open)}>
-        <span className="section-label">{title}</span>
-        <span aria-hidden="true">{open ? "−" : "+"}</span>
-      </button>
+      <div className="facets__group-head">
+        <button type="button" className="facets__group-title" onClick={() => setOpen(!open)}>
+          <span className="section-label">{title}</span>
+        </button>
+        {selected ? (
+          <button
+            type="button"
+            className="facets__selected"
+            onClick={onClear}
+            title="Deselect these filters"
+            aria-label={`Deselect ${selected} filter${selected > 1 ? "s" : ""} in ${title}`}
+          >
+            {selected}
+          </button>
+        ) : null}
+        <button
+          type="button"
+          className="facets__toggle"
+          onClick={() => setOpen(!open)}
+          aria-label={open ? `Close ${title}` : `Open ${title}`}
+          aria-expanded={open}
+        >
+          {open ? "−" : "+"}
+        </button>
+      </div>
       {open ? <div className="facets__items">{children}</div> : null}
     </section>
   );
@@ -39,15 +64,18 @@ const FacetsPanel = ({ facets, search }) => {
 
   return (
     <aside className="facets">
-
-
       {facets.groups.map((group) => {
         const items = group.items
           .filter((item) => item.count || search.isActive({ group: group.id, label: item.id }))
           .sort((a, b) => b.count - a.count);
         if (!items.length) return null;
         return (
-          <Group key={group.id} title={group.label} defaultOpen={group.id !== "material"}>
+          <Group
+            key={group.id}
+            title={group.label}
+            selected={search.selectedIn(group.id)}
+            onClear={() => search.clearGroup(group.id)}
+          >
             {items.map((item) => (
               <Item
                 key={item.id}
@@ -61,7 +89,7 @@ const FacetsPanel = ({ facets, search }) => {
         );
       })}
 
-      <Group title="Colors">
+      <Group title="Colors" selected={search.selectedIn("color")} onClear={() => search.clearGroup("color")}>
         <div className="facets__swatches">
           {facets.colors
             .filter((color) => color.count)

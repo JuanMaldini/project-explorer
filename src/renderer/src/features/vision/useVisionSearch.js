@@ -120,6 +120,15 @@ export const useVisionSearch = ({ enabled }) => {
     queryTags,
     filters,
     clearFilters: () => setFilters(EMPTY_FILTERS),
+    /** Deselects every filter of one group ("color" for the colours). */
+    clearGroup: (group) =>
+      setFilters((current) =>
+        group === "color"
+          ? { ...current, colors: [] }
+          : { ...current, tags: current.tags.filter((t) => t.group !== group) },
+      ),
+    selectedIn: (group) =>
+      group === "color" ? filters.colors.length : filters.tags.filter((t) => t.group === group).length,
     toggleTag,
     toggleIn,
     isActive,

@@ -17,15 +17,54 @@
   padding-bottom: 6px;
 }
 
-.facets__group-title {
-  appearance: none;
-  width: 100%;
+.facets__group-head {
   display: flex;
-  justify-content: space-between;
   align-items: center;
+  gap: 6px;
   /* Same height as .vision__summary, so the first title lines up with the result count. */
   height: 32px;
+}
+
+.facets__group-title {
+  appearance: none;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  align-items: center;
   padding: 0 2px;
+  border: 0;
+  background: none;
+  color: var(--text-faint);
+  text-align: left;
+  cursor: pointer;
+}
+
+/* Selected count: minimal; click clears the group. */
+.facets__selected {
+  appearance: none;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--brand-bright);
+  color: var(--bg);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 18px;
+  cursor: pointer;
+}
+
+.facets__selected:hover {
+  opacity: 0.8;
+}
+
+.facets__toggle {
+  appearance: none;
+  width: 18px;
+  height: 100%;
+  padding: 0;
   border: 0;
   background: none;
   color: var(--text-faint);

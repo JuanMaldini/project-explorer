@@ -150,6 +150,7 @@ const IndexerControls = ({ status, onStart, onPause, onResume, onCancel }) => {
             </span>
             <span>{job.total ? `${job.done.toLocaleString()} / ${job.total.toLocaleString()}` : job.done ? `${job.done.toLocaleString()} folders` : ""}</span>
           </div>
+          {job.batch ? <p className="indexer-controls__note">{job.batch}</p> : null}
           <div className="indexer-controls__bar">
             <span style={{ width: job.total ? `${percent}%` : "30%" }} className={job.total ? "" : "is-indeterminate"} />
           </div>

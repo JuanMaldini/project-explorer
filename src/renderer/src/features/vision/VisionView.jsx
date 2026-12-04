@@ -93,6 +93,13 @@ const VisionView = ({ hidden, viewSwitch, library }) => {
     return () => clearInterval(timer);
   }, [ready, hidden, running, showIndexer, refreshStatus]);
 
+  // While indexing, each finished batch adds tags: refresh the filter counts now and then.
+  useEffect(() => {
+    if (!ready || hidden || !running) return undefined;
+    const timer = setInterval(loadFacets, 30_000);
+    return () => clearInterval(timer);
+  }, [ready, hidden, running, loadFacets]);
+
   // When a job ends, new tags and images become searchable.
   useEffect(() => {
     if (wasRunning.current && !running) {

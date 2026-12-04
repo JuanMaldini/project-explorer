@@ -216,3 +216,23 @@ def test_status_reads_while_indexer_holds_write_lock(local_cache, library_dir, s
     finally:
         writer.rollback()
         writer.close()
+
+
+def test_ingest_and_analysis_run_in_batches(local_cache, library_dir, source_tree, monkeypatch):
+    """With a batch of 2, the 4 images are read in two rounds, each followed by the analysis stages."""
+    from pe_vision import pipeline
+
+    monkeypatch.setattr(pipeline, "WAVE", 2)
+    order = []
+
+    class Recording(Indexer):
+        def _stage_siglip(self, library, conn, taxonomy):
+            order.append(("siglip", conn.execute("SELECT COUNT(*) FROM content").fetchone()[0]))
+
+    library = open_library(library_dir)
+    state = run(Recording(NoModels()), library, ["scan", "ingest", "siglip", "groups"])
+    assert [n for _, n in order] == [2, 4]
+    report = json.loads((library_dir / "logs" / "index-latest.json").read_text(encoding="utf-8"))
+    ingest = next(s for s in report["stages"] if s["stage"] == "ingest")
+    assert ingest["done"] == 4 and ingest["batches"] == 2
+    assert state.summary["result"] == "finished"

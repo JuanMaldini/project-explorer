@@ -32,6 +32,8 @@ SIGLIP_BATCH = 32
 FLORENCE_BATCH = 16
 DESCRIBE_BATCH = int(os.environ.get("PE_VISION_DESCRIBE_BATCH", "4"))
 COMMIT_EVERY = 64
+WAVE = int(os.environ.get("PE_VISION_WAVE", "1000"))  # images read per batch before analysing them
+WAVE_STAGES = ("ingest", "siglip", "zeroshot", "florence")
 
 ZS_VERSION = "softmax-v1"  # bump when zeroshot.py scoring changes
 META_VERSION = "meta-v1"   # bump when meta_tags() changes
@@ -79,6 +81,7 @@ class JobState:
     summary: dict = field(default_factory=dict)
     errors: list[str] = field(default_factory=list)
     last_error: str = ""
+    batch: str = ""
 
     def public(self) -> dict:
         return {
@@ -95,11 +98,24 @@ class JobState:
             "errors": self.errors[-50:],
             "errorCount": len(self.errors),
             "lastError": self.last_error,
+            "batch": self.batch,
         }
 
 
 class Cancelled(Exception):
     pass
+
+
+def _merge_timings(timings: list[dict]) -> list[dict]:
+    """One line per stage, adding up the batches."""
+    merged: dict[str, dict] = {}
+    for t in timings:
+        entry = merged.setdefault(t["stage"], {"stage": t["stage"], "done": 0, "total": 0, "seconds": 0.0, "batches": 0})
+        entry["done"] += t["done"]
+        entry["total"] += t["total"]
+        entry["seconds"] = round(entry["seconds"] + t["seconds"], 1)
+        entry["batches"] += 1
+    return list(merged.values())
 
 
 def _similar_pairs(members) -> list[tuple[int, int]]:
@@ -183,7 +199,11 @@ class Indexer:
 
     def _set(self, stage: str, total: int = 0, detail: str = "") -> None:
         self._close_stage()
+        label = getattr(self, "_batch_label", "")
+        if label and not detail:
+            detail = label
         self.state.stage, self.state.total, self.state.done, self.state.detail = stage, total, 0, detail
+        self.state.batch = label
         self._stage_started = time.time()
 
     def _close_stage(self) -> None:
@@ -213,10 +233,7 @@ class Indexer:
             conn = store.open_work_db(library)
             self.lock = lock
             taxonomy = Taxonomy(library.taxonomy)
-            for stage in stages:
-                self._checkpoint()
-                getattr(self, f"_stage_{stage}")(library, conn, taxonomy)
-                lock.beat()
+            self._run_stages(library, conn, taxonomy, stages)
             if self.on_finished:
                 self.on_finished(library)
         except Cancelled:
@@ -239,6 +256,48 @@ class Indexer:
             self.state.running = False
             self.state.paused = False
 
+    def _run_stages(self, library: Library, conn, taxonomy: Taxonomy, stages: list[str]) -> None:
+        """Runs the stages in order, but reads and analyses images in batches.
+
+        ingest -> siglip -> zeroshot -> florence repeat per batch of WAVE images,
+        so tags and objects become searchable within minutes instead of after
+        every file has been read. groups, describe and publish need everything
+        and run once at the end.
+        """
+        waves = [s for s in stages if s in WAVE_STAGES]
+        batched = "ingest" in waves and len(waves) > 1
+        done_waves = False
+        for stage in stages:
+            if batched and stage in WAVE_STAGES:
+                if done_waves:
+                    continue
+                done_waves = True
+                batch = 0
+                while True:
+                    batch += 1
+                    pending = self._ingest_pending(conn)
+                    self._batch_label = f"Batch {batch} · {pending:,} images left to read"
+                    for wave_stage in waves:
+                        self._checkpoint()
+                        if wave_stage == "ingest":
+                            self._stage_ingest(library, conn, taxonomy, limit=WAVE)
+                        else:
+                            getattr(self, f"_stage_{wave_stage}")(library, conn, taxonomy)
+                        self.lock.beat()
+                    if self._ingest_pending(conn) == 0:
+                        break
+                self._batch_label = ""
+                continue
+            self._checkpoint()
+            getattr(self, f"_stage_{stage}")(library, conn, taxonomy)
+            self.lock.beat()
+
+    @staticmethod
+    def _ingest_pending(conn) -> int:
+        return conn.execute(
+            "SELECT COUNT(*) FROM images WHERE hash IS NULL AND missing = 0 AND ingest_error IS NULL"
+        ).fetchone()[0]
+
     def _write_index_log(self, library: Library, result: str) -> None:
         report = {
             "kind": "index",
@@ -247,7 +306,7 @@ class Indexer:
             "finishedAt": self.state.finished_at,
             "seconds": round(self.state.finished_at - self.state.started_at, 1),
             "result": result,
-            "stages": self._timings,
+            "stages": _merge_timings(self._timings),
             "summary": {k: v for k, v in self.state.summary.items() if k != "byProject"},
             "lastError": self.state.last_error,
             "errorCount": len(self.state.errors),
@@ -386,9 +445,10 @@ class Indexer:
 
     # -------------------------------------------------------------- ingest
 
-    def _stage_ingest(self, library: Library, conn, taxonomy: Taxonomy) -> None:
+    def _stage_ingest(self, library: Library, conn, taxonomy: Taxonomy, limit: int | None = None) -> None:
         rows = conn.execute(
             "SELECT id, path FROM images WHERE hash IS NULL AND missing = 0 AND ingest_error IS NULL ORDER BY id"
+            + (f" LIMIT {int(limit)}" if limit else "")
         ).fetchall()
         self._set("ingest", len(rows))
         palette = Palette(taxonomy.colors)

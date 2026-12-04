@@ -4,6 +4,8 @@
   gap: 4px;
   min-height: 0;
   overflow-y: auto;
+  /* Space for the scrollbar is always kept, so opening a group never shifts the list sideways. */
+  scrollbar-gutter: stable;
   padding: 16px 12px 24px var(--page-gutter);
   border-right: 1px solid var(--border);
 }

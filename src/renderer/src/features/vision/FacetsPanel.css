@@ -23,7 +23,9 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 8px 2px;
+  /* Same height as .vision__summary, so the first title lines up with the result count. */
+  height: 32px;
+  padding: 0 2px;
   border: 0;
   background: none;
   color: var(--text-faint);

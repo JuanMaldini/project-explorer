@@ -162,7 +162,6 @@ const VisionView = ({ hidden, viewSwitch, library }) => {
               {search.loading && !search.results.length
                 ? "Searching…"
                 : `${search.total.toLocaleString()} ${search.collapse ? "renders" : "images"}`}
-              {search.ms ? <span className="vision__muted"> · {search.ms} ms</span> : null}
             </span>
             <label className="vision__collapse" title="Show one card per render instead of every preview/final/version">
               <input

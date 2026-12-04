@@ -52,6 +52,9 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
+  /* Same height as .facets__group-title (see FacetsPanel.css). */
+  height: 32px;
+  flex: none;
   color: var(--text);
 }
 

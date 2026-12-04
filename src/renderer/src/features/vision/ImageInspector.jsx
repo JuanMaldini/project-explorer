@@ -36,13 +36,10 @@ const GROUP_LABELS = {
 const ImageInspector = ({ item, toImage, thumbOf, search, onClose, onOpen, onSimilar }) => {
   const [detail, setDetail] = useState(null);
   const [error, setError] = useState("");
-  const [showBoxes, setShowBoxes] = useState(false);
-  const [full, setFull] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
     setDetail(null);
-    setFull(false);
     api()
       .getImage(item.hash)
       .then((next) => !cancelled && setDetail(next))
@@ -53,12 +50,9 @@ const ImageInspector = ({ item, toImage, thumbOf, search, onClose, onOpen, onSim
   }, [item.hash]);
 
   const mainFile = detail?.files?.find((f) => !f.missing) ?? detail?.files?.[0];
-  // Local preview when this PC has it; the original (read-only) when asked or when it is missing.
-  const src = !detail
-    ? thumbOf(item.hash)
-    : full || !detail.preview
-      ? toImage(mainFile?.path, "full")
-      : toImage(detail.preview, "lib");
+  // Cached images only, so it opens at once: this PC's 1536 px preview, else the
+  // library thumbnail. The original is opened from its folder ("Show").
+  const src = detail?.preview ? toImage(detail.preview, "lib") : thumbOf(item.hash);
 
   const tagsByGroup = {};
   for (const tag of detail?.tags ?? []) (tagsByGroup[tag.grp] ??= []).push(tag);
@@ -73,34 +67,9 @@ const ImageInspector = ({ item, toImage, thumbOf, search, onClose, onOpen, onSim
               style={{ "--ar": detail?.width && detail?.height ? detail.width / detail.height : 4 / 3 }}
             >
             <img src={src} alt="" onError={handleImageError} />
-            {showBoxes
-              ? (detail?.detections ?? []).map((box, index) => (
-                  <span
-                    key={index}
-                    className="inspector__box"
-                    style={{
-                      left: `${box.x * 100}%`,
-                      top: `${box.y * 100}%`,
-                      width: `${box.w * 100}%`,
-                      height: `${box.h * 100}%`,
-                    }}
-                  >
-                    <em>{box.text}</em>
-                  </span>
-                ))
-              : null}
             </div>
           </div>
           <div className="inspector__toolbar">
-            <label>
-              <input type="checkbox" checked={showBoxes} onChange={(e) => setShowBoxes(e.target.checked)} />{" "}
-              Show objects ({detail?.detections?.length ?? 0})
-            </label>
-            {detail?.preview && !full ? (
-              <button type="button" className="btn" onClick={() => setFull(true)}>
-                Load original
-              </button>
-            ) : null}
             <button type="button" className="btn btn--primary" onClick={() => onSimilar(item)}>
               Find similar
             </button>

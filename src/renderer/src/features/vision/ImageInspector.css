@@ -38,6 +38,7 @@
 .inspector__toolbar {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 10px;
   padding: 10px 14px;
   border-top: 1px solid var(--border);
@@ -107,17 +108,6 @@
   border-radius: 999px;
   background: var(--surface-2);
   font-size: 12.5px;
-  cursor: pointer;
-}
-
-.inspector__chip:hover {
-  border-color: var(--brand-mid);
-}
-
-.inspector__chip.is-active {
-  background: var(--brand-deep);
-  border-color: var(--brand);
-  color: var(--brand-bright);
 }
 
 .inspector__palette {
@@ -128,17 +118,8 @@
   flex-wrap: nowrap !important;
 }
 
-.inspector__palette button {
-  appearance: none;
-  border: 0;
+.inspector__palette span {
   background: var(--swatch);
-  cursor: pointer;
-}
-
-.inspector__files {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
 }
 
 .inspector__file {
@@ -150,16 +131,6 @@
 
 .inspector__file.is-missing {
   opacity: 0.5;
-}
-
-/* The whole file name, wrapped (never cut); the full path is in the tooltip. */
-.inspector__filename {
-  flex: 1;
-  min-width: 0;
-  color: var(--text);
-  font-weight: 600;
-  line-height: 1.4;
-  overflow-wrap: anywhere;
 }
 
 .inspector__file button {

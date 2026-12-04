@@ -50,6 +50,7 @@ const ImageInspector = ({ item, toImage, thumbOf, search, onClose, onOpen, onSim
   }, [item.hash]);
 
   const mainFile = detail?.files?.find((f) => !f.missing) ?? detail?.files?.[0];
+  const fileName = mainFile?.path?.split(/[\\/]/).pop() ?? "";
   // Cached images only, so it opens at once: this PC's 1536 px preview, else the
   // library thumbnail. The original is opened from its folder ("Show").
   const src = detail?.preview ? toImage(detail.preview, "lib") : thumbOf(item.hash);
@@ -58,7 +59,7 @@ const ImageInspector = ({ item, toImage, thumbOf, search, onClose, onOpen, onSim
   for (const tag of detail?.tags ?? []) (tagsByGroup[tag.grp] ??= []).push(tag);
 
   return (
-    <ModalShell title={item.name} onClose={onClose} variant="detail">
+    <ModalShell title={fileName || item.name} onClose={onClose} variant="detail">
       <div className="inspector">
         <div className="inspector__stage">
           <div className="inspector__frame">
@@ -70,6 +71,23 @@ const ImageInspector = ({ item, toImage, thumbOf, search, onClose, onOpen, onSim
             </div>
           </div>
           <div className="inspector__toolbar">
+            {mainFile?.seq_frames ? (
+              <span
+                className="inspector__kind"
+                title={`Frame ${mainFile.seq_index} of the sequence ${mainFile.seq_name}`}
+              >
+                {mainFile.seq_frames.toLocaleString()} frames
+              </span>
+            ) : null}
+            <button
+              type="button"
+              className="btn"
+              disabled={!mainFile}
+              title={mainFile?.path}
+              onClick={() => api().showInFolder(mainFile.path)}
+            >
+              Open in folder
+            </button>
             <button type="button" className="btn btn--primary" onClick={() => onSimilar(item)}>
               Find similar
             </button>
@@ -82,28 +100,6 @@ const ImageInspector = ({ item, toImage, thumbOf, search, onClose, onOpen, onSim
 
           {detail ? (
             <>
-              {/* Where the image lives, first: full file name and "Show" to open its folder. */}
-              <div className="inspector__files">
-                {detail.files.map((file) => (
-                  <div key={file.path} className={`inspector__file ${file.missing ? "is-missing" : ""}`}>
-                    <span className="inspector__filename" title={file.path}>
-                      {file.path.split(/[\\/]/).pop()}
-                    </span>
-                    {file.seq_frames ? (
-                      <span
-                        className="inspector__kind"
-                        title={`Frame ${file.seq_index} of the sequence ${file.seq_name}`}
-                      >
-                        {file.seq_frames.toLocaleString()} frames
-                      </span>
-                    ) : null}
-                    <button type="button" className="btn" onClick={() => api().showInFolder(file.path)}>
-                      Show
-                    </button>
-                  </div>
-                ))}
-              </div>
-
               <div className="inspector__facts">
                 <strong>{mainFile?.project_code || "No project code"}</strong>
                 <span>
@@ -120,20 +116,15 @@ const ImageInspector = ({ item, toImage, thumbOf, search, onClose, onOpen, onSim
                 <div key={group} className="inspector__tags">
                   <span className="section-label">{GROUP_LABELS[group] ?? group}</span>
                   <div>
-                    {tags.map((tag) => {
-                      const entry = { group: tag.grp, label: tag.label };
-                      return (
-                        <button
-                          type="button"
-                          key={tag.label}
-                          className={`inspector__chip ${search.isActive(entry) ? "is-active" : ""}`}
-                          title={`${Math.round(tag.score * 100)}% · ${tag.sources} · click to filter`}
-                          onClick={() => search.toggleTag(entry)}
-                        >
-                          {tag.text}
-                        </button>
-                      );
-                    })}
+                    {tags.map((tag) => (
+                      <span
+                        key={tag.label}
+                        className="inspector__chip"
+                        title={`${Math.round(tag.score * 100)}% · ${tag.sources}`}
+                      >
+                        {tag.text}
+                      </span>
+                    ))}
                   </div>
                 </div>
               ))}
@@ -143,12 +134,10 @@ const ImageInspector = ({ item, toImage, thumbOf, search, onClose, onOpen, onSim
                   <span className="section-label">Colores</span>
                   <div className="inspector__palette">
                     {detail.colors.map((color) => (
-                      <button
-                        type="button"
+                      <span
                         key={color.hex}
-                        title={`${color.text} · ${Math.round(color.ratio * 100)}% · click to filter`}
+                        title={`${color.text} · ${Math.round(color.ratio * 100)}%`}
                         style={{ "--swatch": color.hex, flexGrow: Math.max(color.ratio * 100, 4) }}
-                        onClick={() => search.toggleTag({ group: "color", label: color.name })}
                       />
                     ))}
                   </div>

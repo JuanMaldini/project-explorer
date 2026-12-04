@@ -2,8 +2,6 @@ import { handleImageError } from "@/lib/imageSrc";
 
 import "./ResultsGrid.css";
 
-const KIND_BADGE = { final: "F", preview: "P" };
-
 const ResultsGrid = ({ results, thumbOf, onOpen, hasMore, onLoadMore, loading }) => (
   <>
     <div className="results-grid">
@@ -26,9 +24,6 @@ const ResultsGrid = ({ results, thumbOf, onOpen, hasMore, onLoadMore, loading })
             <span className="result-card__code">{item.projectCode || "—"}</span>
             <span className="result-card__name">{item.name}</span>
           </span>
-          {KIND_BADGE[item.kind] ? (
-            <span className={`result-card__kind result-card__kind--${item.kind}`}>{KIND_BADGE[item.kind]}</span>
-          ) : null}
           {item.groupSize > 1 ? (
             <span className="result-card__group" title={`${item.groupSize} versions of this render`}>
               ×{item.groupSize}

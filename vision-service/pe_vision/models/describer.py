@@ -1,12 +1,11 @@
-"""Qwen3-VL: a detailed description of each render, and answers to questions about it.
+"""Qwen3-VL: a detailed description of each render, written while indexing.
 
 The 4B model is loaded in 4-bit (bitsandbytes NF4, ~3 GB of VRAM) so it fits a
-10 GB card. During indexing the other models are unloaded first; for live
-questions it shares the card with SigLIP and Florence.
+10 GB card. The other models are unloaded first.
 
 Descriptions are asked for as JSON so the parts can be searched and shown
 separately. They are written in English, which is what SigLIP and the rest of
-the index read best; questions are answered in the language they are asked in.
+the index read best, plus a one-line Spanish summary.
 """
 
 from __future__ import annotations
@@ -126,11 +125,3 @@ class Describer:
     def describe(self, images: list[Image.Image]) -> list[dict]:
         raws = self._generate(images, [DESCRIBE_PROMPT] * len(images), max_new_tokens=420)
         return [_parse(raw) for raw in raws]
-
-    def ask(self, image: Image.Image, question: str) -> str:
-        prompt = (
-            "This is an architectural visualization render. Answer the question about it briefly and "
-            "precisely, in the same language as the question. If it cannot be told from the image, say so.\n\n"
-            f"Question: {question.strip()}"
-        )
-        return self._generate([image], [prompt], max_new_tokens=300)[0]

@@ -51,7 +51,7 @@ class Models:
             return self._florence
 
     def describer(self):
-        """Qwen3-VL in 4-bit (~3 GB): descriptions while indexing, live questions."""
+        """Qwen3-VL in 4-bit (~3 GB): descriptions while indexing."""
         with self._lock:
             if self._describer is None:
                 from .models.describer import Describer
@@ -424,43 +424,6 @@ def create_app(token: str) -> FastAPI:
             "thumb": str(library.thumb_path(content_hash)),
             "preview": str(preview) if preview.exists() else "",
         }
-
-    @app.post("/image/{content_hash}/ask")
-    def image_ask(content_hash: str, body: dict):
-        """A free question about one indexed image, answered by Qwen3-VL (needs a GPU)."""
-        library = service.require()
-        question = str(body.get("question") or "").strip()
-        if not question:
-            raise HTTPException(400, "Empty question")
-        if len(question) > 500:
-            raise HTTPException(400, "Question too long")
-        if service.indexer.state.running:
-            raise HTTPException(409, "Indexing is running: ask again when it finishes")
-        import torch
-
-        if not torch.cuda.is_available():
-            raise HTTPException(501, "Questions need an NVIDIA GPU on this PC")
-        conn = service.conn()
-        try:
-            row = conn.execute(
-                "SELECT path FROM images WHERE hash = ? AND missing = 0 LIMIT 1", (content_hash,)
-            ).fetchone()
-        finally:
-            conn.close()
-        from PIL import Image
-
-        from .ingest import load_preview
-
-        try:
-            image = load_preview(library, content_hash, row["path"] if row else None)
-        except (OSError, ValueError):
-            thumb = library.thumb_path(content_hash)
-            if not thumb.exists():
-                raise HTTPException(404, "Image not available") from None
-            image = Image.open(thumb).convert("RGB")
-        started = time.perf_counter()
-        answer = service.models.describer().ask(image, question)
-        return {"answer": answer, "ms": round((time.perf_counter() - started) * 1000, 1)}
 
     # --------------------------------------------------------------- facets
 

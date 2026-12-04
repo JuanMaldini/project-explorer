@@ -68,7 +68,6 @@ contextBridge.exposeInMainWorld("electronAPI", {
     searchSimilar: (query) => ipcRenderer.invoke("vision-search-similar", query),
     getFacets: () => ipcRenderer.invoke("vision-facets"),
     getImage: (hash) => ipcRenderer.invoke("vision-image", hash),
-    askImage: (hash, question) => ipcRenderer.invoke("vision-image-ask", hash, question),
     showInFolder: (targetPath) => ipcRenderer.invoke("vision-show-in-folder", targetPath),
     /** Real path of a dropped file (empty for images dragged from a browser). */
     pathForFile: (file) => {

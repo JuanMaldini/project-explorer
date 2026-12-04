@@ -183,12 +183,6 @@ export const registerVisionIpc = () => {
     return callService("GET", `/image/${hash}`);
   });
 
-  ipcMain.handle("vision-image-ask", async (_event, hash, question) => {
-    await ensureService();
-    if (!/^[0-9a-f]{32}$/.test(String(hash))) throw new Error("Bad image id");
-    return callService("POST", `/image/${hash}/ask`, { question: String(question ?? "") });
-  });
-
   /**
    * Images pasted from the clipboard or dragged from a browser have no file
    * path: they are written to this PC's cache (never to a project folder) and

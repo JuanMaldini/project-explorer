@@ -27,7 +27,7 @@ The models download on first use to `%LOCALAPPDATA%\ProjectExplorer\models` (~15
 
 - `google/siglip2-so400m-patch16-384`: embeddings for image/text search and zero-shot tags
 - `florence-community/Florence-2-large`: object detection with boxes, and captions
-- `Qwen/Qwen3-VL-4B-Instruct` (4-bit, ~3 GB VRAM, 8.9 GB download): detailed descriptions, and questions about an image
+- `Qwen/Qwen3-VL-4B-Instruct` (4-bit, ~3 GB VRAM, 8.9 GB download): detailed descriptions
 
 ## Pipeline (incremental, resumable)
 

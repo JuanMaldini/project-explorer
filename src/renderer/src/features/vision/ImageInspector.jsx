@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-import { ImageAsk, ImageDescription } from "./ImageAsk";
+import { ImageDescription } from "./ImageDescription";
 
 import ModalShell from "@/components/Modal/ModalShell";
 import { handleImageError } from "@/lib/imageSrc";
@@ -124,7 +124,6 @@ const ImageInspector = ({ item, toImage, thumbOf, search, onClose, onOpen, onSim
               {detail.caption && !detail.description ? (
                 <p className="inspector__caption">{detail.caption}</p>
               ) : null}
-              <ImageAsk hash={item.hash} />
 
               {Object.entries(tagsByGroup).map(([group, tags]) => (
                 <div key={group} className="inspector__tags">

@@ -16,6 +16,8 @@ import { cleanError, useVisionSearch } from "./useVisionSearch";
 import "./VisionView.css";
 
 const api = () => window.electronAPI?.vision;
+/** Indexing exists only in dev builds on the indexing PC; the installed app only searches. */
+const canIndex = () => api()?.canIndex === true;
 
 /**
  * The vision section: search renders across every indexed project by text,
@@ -66,7 +68,7 @@ const VisionView = ({ hidden, viewSwitch, library }) => {
     refreshStatus().then((status) => {
       if (!status) return;
       loadFacets();
-      if (!status.counts.images) setShowIndexer(true);
+      if (!status.counts.images && canIndex()) setShowIndexer(true);
     });
   }, [hidden, service.phase, refreshStatus, loadFacets]);
 
@@ -188,12 +190,19 @@ const VisionView = ({ hidden, viewSwitch, library }) => {
           {search.error ? <p className="vision__error">{search.error}</p> : null}
 
           {!counts?.images ? (
-            <EmptyState
-              title="Nothing indexed yet"
-              message="Add the folders that hold your projects and run the indexer. Project folders are only read."
-              actionLabel="Open indexer"
-              onAction={() => setShowIndexer(true)}
-            />
+            canIndex() ? (
+              <EmptyState
+                title="Nothing indexed yet"
+                message="Add the folders that hold your projects and run the indexer. Project folders are only read."
+                actionLabel="Open indexer"
+                onAction={() => setShowIndexer(true)}
+              />
+            ) : (
+              <EmptyState
+                title="Nothing indexed yet"
+                message="The renders appear here once the indexing PC publishes them to this library."
+              />
+            )
           ) : !search.results.length && !search.loading ? (
             <EmptyState
               title="No renders match"
@@ -228,13 +237,15 @@ const VisionView = ({ hidden, viewSwitch, library }) => {
         <VisionSearchBar search={search} toImage={toImage} active={!hidden && ready} />
 
         <div className="vision__header-actions">
-          <IconButton
-            icon={LuDatabase}
-            label="Indexer"
-            title={running ? `Indexing: ${service.status.job.stage}` : "Folders and indexing"}
-            variant={running ? "sync-on" : ""}
-            onClick={() => setShowIndexer((open) => !open)}
-          />
+          {canIndex() ? (
+            <IconButton
+              icon={LuDatabase}
+              label="Indexer"
+              title={running ? `Indexing: ${service.status.job.stage}` : "Folders and indexing"}
+              variant={running ? "sync-on" : ""}
+              onClick={() => setShowIndexer((open) => !open)}
+            />
+          ) : null}
           <div className="vision__library" title={libraryPath}>
             <span className="vision__library-name">{library.library.manifest.name}</span>
             <button type="button" className="btn" onClick={library.close}>
@@ -246,7 +257,7 @@ const VisionView = ({ hidden, viewSwitch, library }) => {
 
       {renderBody()}
 
-      {showIndexer && ready ? (
+      {showIndexer && ready && canIndex() ? (
         <div className="vision__drawer" role="dialog" aria-label="Indexer">
           <div className="vision__drawer-head">
             <h2>Indexer</h2>

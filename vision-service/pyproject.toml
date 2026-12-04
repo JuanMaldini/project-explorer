@@ -19,6 +19,7 @@ dependencies = [
   "protobuf>=5.0",
   "huggingface-hub>=0.26",
   "safetensors>=0.4",
+  "bitsandbytes>=0.46",
 ]
 
 [dependency-groups]

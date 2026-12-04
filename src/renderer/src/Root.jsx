@@ -17,7 +17,7 @@ const Root = () => {
   const [visionOpened, setVisionOpened] = useState(false);
 
   if (!library.ready) return null;
-  if (!library.library) return <LibraryGate library={library} />;
+  if (!library.library || library.switching) return <LibraryGate library={library} />;
 
   const changeView = (next) => {
     if (next === "vision") setVisionOpened(true);

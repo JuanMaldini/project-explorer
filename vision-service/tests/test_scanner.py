@@ -62,3 +62,21 @@ def test_folder_rule_ignores_case_and_number(tmp_path):
         "FINALES": "final",
         "Finals": "final",
     }
+
+
+def test_frame_sequences_are_sampled(tmp_path):
+    from pe_vision.library import ScanConfig
+    from pe_vision.scanner import scan
+
+    shot = tmp_path / "jobs" / "MOC004-Short Animation" / "Final" / "CAM01"
+    shot.mkdir(parents=True)
+    for i in range(100):
+        (shot / f"CAM01_{i:04d}.png").write_bytes(b"x")
+    still = shot.parent / "MOC004-Hero View.jpg"
+    still.write_bytes(b"x")
+    config = ScanConfig.from_json({"roots": [str(tmp_path / "jobs")], "sequenceMinFrames": 24, "sequenceSamples": 3})
+    found = sorted(scan(config), key=lambda f: f.path)
+    frames = [f for f in found if f.seq_name]
+    assert [f.seq_index for f in frames] == [0, 50, 99]
+    assert frames[0].seq_name == "CAM01_####.png" and frames[0].seq_frames == 100
+    assert [f for f in found if not f.seq_name][0].path.endswith("MOC004-Hero View.jpg")

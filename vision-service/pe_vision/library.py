@@ -28,6 +28,10 @@ DEFAULT_SCAN = {
     "includeFolders": ["preview", "previews", "final", "finals"],
     "extensions": [".jpg", ".jpeg", ".png", ".tif", ".tiff"],
     "excludeFolders": ["textures", "texturas", "textura", "maps", "tex", "_backup", "backup", "old", "$recycle.bin"],
+    # Animation frame sequences (CAM01_0000.png, CAM01_0001.png, ...): a folder run of at
+    # least `sequenceMinFrames` numbered files is one shot, indexed by `sequenceSamples` frames.
+    "sequenceMinFrames": 24,
+    "sequenceSamples": 3,
 }
 
 
@@ -68,6 +72,8 @@ class ScanConfig:
     include_folders: set[str]
     extensions: set[str]
     exclude_folders: set[str]
+    sequence_min_frames: int = 24
+    sequence_samples: int = 3
 
     @classmethod
     def from_json(cls, raw: dict) -> "ScanConfig":
@@ -78,6 +84,8 @@ class ScanConfig:
             include_folders=folder_forms(merged["includeFolders"]),
             extensions={e if e.startswith(".") else "." + e for e in low(merged["extensions"])},
             exclude_folders=low(merged["excludeFolders"]),
+            sequence_min_frames=max(2, int(merged.get("sequenceMinFrames") or 24)),
+            sequence_samples=max(1, int(merged.get("sequenceSamples") or 3)),
         )
 
 

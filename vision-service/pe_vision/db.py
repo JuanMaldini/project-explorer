@@ -96,6 +96,14 @@ CREATE INDEX IF NOT EXISTS colors_name ON colors(name);
 
 CREATE TABLE IF NOT EXISTS captions (hash TEXT PRIMARY KEY, text TEXT NOT NULL);
 
+-- Qwen3-VL description: `data` is the parsed JSON, `text` its searchable flattening.
+CREATE TABLE IF NOT EXISTS descriptions (
+  hash  TEXT PRIMARY KEY,
+  model TEXT NOT NULL,
+  data  TEXT NOT NULL,
+  text  TEXT NOT NULL
+);
+
 CREATE VIRTUAL TABLE IF NOT EXISTS fts USING fts5(hash UNINDEXED, body, tokenize='unicode61 remove_diacritics 2');
 """
 
@@ -113,8 +121,20 @@ def connect(path: Path, readonly: bool = False) -> sqlite3.Connection:
     return conn
 
 
+# Columns added after the first release: (table, column, definition).
+MIGRATIONS = [
+    ("images", "seq_name", "TEXT NOT NULL DEFAULT ''"),
+    ("images", "seq_frames", "INTEGER NOT NULL DEFAULT 0"),
+    ("images", "seq_index", "INTEGER NOT NULL DEFAULT 0"),
+]
+
+
 def init(conn: sqlite3.Connection) -> None:
     conn.executescript(SCHEMA)
+    for table, column, definition in MIGRATIONS:
+        existing = {row[1] for row in conn.execute(f"PRAGMA table_info({table})")}
+        if column not in existing:
+            conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
     conn.execute(
         "INSERT OR IGNORE INTO meta(key, value) VALUES ('schema', ?), ('version', '0')",
         (str(SCHEMA_VERSION),),

@@ -7,6 +7,7 @@ loses at most one batch.
 
 from __future__ import annotations
 
+import json
 import os
 import threading
 import time
@@ -16,22 +17,50 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from . import db, store
+from . import db, runlog, store
 from .colors import Palette
 from .ingest import ingest_file, load_preview
 from .library import Library
-from .scanner import ScanProgress, scan
+from .scanner import Outside, ScanProgress, scan
 from .taxonomy import Taxonomy
 from .zeroshot import MULTI_MIN
 
-STAGES = ["scan", "ingest", "siglip", "zeroshot", "florence", "groups", "publish"]
+STAGES = ["scan", "ingest", "siglip", "zeroshot", "florence", "groups", "describe", "publish"]
 
 INGEST_WORKERS = int(os.environ.get("PE_VISION_INGEST_WORKERS", "6"))
 SIGLIP_BATCH = 32
 FLORENCE_BATCH = 16
+DESCRIBE_BATCH = int(os.environ.get("PE_VISION_DESCRIBE_BATCH", "4"))
 COMMIT_EVERY = 64
 
 ZS_VERSION = "softmax-v1"  # bump when zeroshot.py scoring changes
+META_VERSION = "meta-v1"   # bump when meta_tags() changes
+
+
+def meta_tags(width: int, height: int, animation: bool) -> list[tuple[str, str]]:
+    """Tags read from the file itself: format, resolution, still or animation frame."""
+    tags: list[tuple[str, str]] = [("media", "animation" if animation else "still")]
+    if width and height:
+        ratio = width / height
+        if ratio >= 2.0:
+            shape = "panoramic"
+        elif ratio > 1.1:
+            shape = "landscape"
+        elif ratio < 0.9:
+            shape = "portrait"
+        else:
+            shape = "square"
+        long_side = max(width, height)
+        if long_side >= 3800:
+            res = "res4k"
+        elif long_side >= 2500:
+            res = "res2k"
+        elif long_side >= 1280:
+            res = "hd"
+        else:
+            res = "lowres"
+        tags += [("format", shape), ("resolution", res)]
+    return tags
 SAME_PHASH = 8           # max Hamming distance for "same render"
 SAME_EMBEDDING = 0.97    # min cosine for "same render"
 
@@ -111,6 +140,8 @@ class Indexer:
         self._resume.set()
         self._thread: threading.Thread | None = None
         self.on_finished = None       # callback(library) after a publish
+        self._timings: list[dict] = []
+        self._stage_started = 0.0
 
     # ------------------------------------------------------------- control
 
@@ -120,6 +151,8 @@ class Indexer:
         self._cancel.clear()
         self._resume.set()
         self.state = JobState(running=True, started_at=time.time(), dry_run=dry_run)
+        self._timings: list[dict] = []
+        self._stage_started = 0.0
         wanted = [s for s in STAGES if not stages or s in stages]
         self._thread = threading.Thread(
             target=self._run, args=(library, wanted, dry_run), name="indexer", daemon=True
@@ -149,13 +182,28 @@ class Indexer:
             del self.state.errors[:1000]
 
     def _set(self, stage: str, total: int = 0, detail: str = "") -> None:
+        self._close_stage()
         self.state.stage, self.state.total, self.state.done, self.state.detail = stage, total, 0, detail
+        self._stage_started = time.time()
+
+    def _close_stage(self) -> None:
+        """Records the stage that just ended (for the run log)."""
+        started = getattr(self, "_stage_started", 0.0)
+        if started and self.state.stage:
+            self._timings.append({
+                "stage": self.state.stage,
+                "done": self.state.done,
+                "total": self.state.total,
+                "seconds": round(time.time() - started, 1),
+            })
+        self._stage_started = 0.0
 
     # ----------------------------------------------------------------- run
 
     def _run(self, library: Library, stages: list[str], dry_run: bool) -> None:
         lock = store.IndexerLock(library)
         conn = None
+        result = "finished"
         try:
             library.reload_config()
             if dry_run:
@@ -172,8 +220,10 @@ class Indexer:
             if self.on_finished:
                 self.on_finished(library)
         except Cancelled:
-            self.state.detail = "Cancelled"
+            result = "stopped"
+            self.state.detail = "Stopped: run Index now to continue where it left off"
         except Exception as err:  # noqa: BLE001 - surfaced to the UI
+            result = "failed"
             self.state.last_error = f"{type(err).__name__}: {err}"
             self._error(traceback.format_exc(limit=3))
         finally:
@@ -181,9 +231,29 @@ class Indexer:
                 conn.commit()
                 conn.close()
             lock.release()
+            self._close_stage()
+            self.state.finished_at = time.time()
+            self.state.summary["result"] = result
+            if not dry_run:
+                self._write_index_log(library, result)
             self.state.running = False
             self.state.paused = False
-            self.state.finished_at = time.time()
+
+    def _write_index_log(self, library: Library, result: str) -> None:
+        report = {
+            "kind": "index",
+            "host": runlog.host(),
+            "startedAt": self.state.started_at,
+            "finishedAt": self.state.finished_at,
+            "seconds": round(self.state.finished_at - self.state.started_at, 1),
+            "result": result,
+            "stages": self._timings,
+            "summary": {k: v for k, v in self.state.summary.items() if k != "byProject"},
+            "lastError": self.state.last_error,
+            "errorCount": len(self.state.errors),
+            "errors": self.state.errors[-2000:],
+        }
+        self.state.summary["log"] = runlog.write(library, "index", report, runlog.index_text(report))
 
     # ------------------------------------------------------------ dry run
 
@@ -192,25 +262,65 @@ class Indexer:
         self._set("scan", detail="Dry run")
         projects: dict[str, dict] = {}
         errors: list[str] = []
+        outside: list[Outside] = []
+
+        last: list[ScanProgress] = []
 
         def progress(p: ScanProgress):
             self.state.done, self.state.detail = p.folders, p.current
+            last[:] = [p]
 
-        for found in scan(library.scan, cancel=self._cancel, progress=progress, errors_out=errors):
+        for found in scan(
+            library.scan, cancel=self._cancel, progress=progress, errors_out=errors, outside_out=outside
+        ):
             key = found.project_code or os.path.basename(found.project_dir) or "(no project)"
-            entry = projects.setdefault(key, {"project": key, "final": 0, "preview": 0, "other": 0, "bytes": 0})
+            entry = projects.setdefault(
+                key, {"project": key, "final": 0, "preview": 0, "other": 0, "bytes": 0, "sequenceFrames": 0}
+            )
             entry[found.kind] += 1
             entry["bytes"] += found.size
+            if found.seq_name:
+                entry["sequenceFrames"] += 1
+        if self._cancel.is_set():
+            raise Cancelled()
         for message in errors:
             self._error(message)
         rows = sorted(projects.values(), key=lambda e: e["project"])
+        outside.sort(key=lambda o: o.images, reverse=True)
         self.state.summary = {
             "projects": len(rows),
             "images": sum(r["final"] + r["preview"] + r["other"] for r in rows),
             "bytes": sum(r["bytes"] for r in rows),
             "folders": self.state.done,
+            "stills": sum(r["final"] + r["preview"] + r["other"] - r["sequenceFrames"] for r in rows),
+            "sequences": last[0].sequences if last else 0,
+            "sequenceSamples": sum(r["sequenceFrames"] for r in rows),
+            "framesSkipped": last[0].frames_skipped if last else 0,
+            "outsideImages": sum(o.images for o in outside),
+            "outsideBytes": sum(o.bytes for o in outside),
+            "outsideFolders": len(outside),
+            "outsideTop": [
+                {"folder": o.folder, "project": o.project_dir, "images": o.images, "bytes": o.bytes, "sample": o.sample}
+                for o in outside[:300]
+            ],
             "byProject": rows[:2000],
         }
+        self._close_stage()
+        finished = time.time()
+        report = {
+            "kind": "dryrun",
+            "host": runlog.host(),
+            "startedAt": self.state.started_at,
+            "finishedAt": finished,
+            "seconds": round(finished - self.state.started_at, 1),
+            "roots": library.scan.roots,
+            "includeFolders": sorted(library.scan.include_folders),
+            "excludeFolders": sorted(library.scan.exclude_folders),
+            "extensions": sorted(library.scan.extensions),
+            "summary": {**self.state.summary, "byProject": rows},
+            "errors": errors,
+        }
+        self.state.summary["log"] = runlog.write(library, "dryrun", report, runlog.dry_run_text(report))
 
     # ---------------------------------------------------------------- scan
 
@@ -230,22 +340,24 @@ class Indexer:
             row = conn.execute("SELECT id, size, mtime FROM images WHERE path = ?", (found.path,)).fetchone()
             if row is None:
                 conn.execute(
-                    """INSERT INTO images(path, root, size, mtime, project_code, project_dir, kind, scan_id)
-                       VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                    """INSERT INTO images(path, root, size, mtime, project_code, project_dir, kind, scan_id,
+                                          seq_name, seq_frames, seq_index)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                     (found.path, found.root, found.size, found.mtime, found.project_code,
-                     found.project_dir, found.kind, scan_id),
+                     found.project_dir, found.kind, scan_id, found.seq_name, found.seq_frames, found.seq_index),
                 )
                 changed += 1
             else:
                 modified = row["size"] != found.size or abs(row["mtime"] - found.mtime) > 1
                 conn.execute(
                     """UPDATE images SET root=?, size=?, mtime=?, project_code=?, project_dir=?, kind=?,
-                       scan_id=?, missing=0,
+                       scan_id=?, missing=0, seq_name=?, seq_frames=?, seq_index=?,
                        hash = CASE WHEN ? THEN NULL ELSE hash END,
                        ingest_error = CASE WHEN ? THEN NULL ELSE ingest_error END
                        WHERE id=?""",
                     (found.root, found.size, found.mtime, found.project_code, found.project_dir,
-                     found.kind, scan_id, modified, modified, row["id"]),
+                     found.kind, scan_id, found.seq_name, found.seq_frames, found.seq_index,
+                     modified, modified, row["id"]),
                 )
                 changed += int(modified)
             if seen % 500 == 0:
@@ -369,9 +481,39 @@ class Indexer:
 
     # ------------------------------------------------------------ zeroshot
 
+    def _stage_meta(self, conn) -> list[str]:
+        """Format / resolution / media tags from width, height and sequence info. Reads no image."""
+        rows = conn.execute(
+            """SELECT c.hash, c.width, c.height,
+                      MIN(CASE WHEN i.seq_name = '' THEN 0 ELSE 1 END) AS animation
+               FROM content c JOIN images i ON i.hash = c.hash
+               LEFT JOIN analysis a ON a.hash = c.hash AND a.stage = 'meta'
+               WHERE a.version IS NULL OR a.version <> ?
+               GROUP BY c.hash""",
+            (META_VERSION,),
+        ).fetchall()
+        hashes = [r["hash"] for r in rows]
+        for start in range(0, len(rows), 1000):
+            chunk = rows[start : start + 1000]
+            conn.executemany("DELETE FROM tags WHERE hash = ? AND source = 'meta'", [(r["hash"],) for r in chunk])
+            conn.executemany(
+                "INSERT OR REPLACE INTO tags(hash, grp, label, score, source) VALUES (?, ?, ?, 1.0, 'meta')",
+                [
+                    (r["hash"], group, label)
+                    for r in chunk
+                    for group, label in meta_tags(r["width"] or 0, r["height"] or 0, bool(r["animation"]))
+                ],
+            )
+            for r in chunk:
+                self._mark(conn, r["hash"], "meta", META_VERSION)
+            conn.commit()
+        return hashes
+
     def _stage_zeroshot(self, library: Library, conn, taxonomy: Taxonomy) -> None:
         """Taxonomy tags from stored embeddings: no image is read, so editing the taxonomy is cheap."""
         from .models.siglip import VERSION
+
+        meta_touched = self._stage_meta(conn)
 
         version = f"{VERSION}:{taxonomy.fingerprint}:{ZS_VERSION}"
         rows = conn.execute(
@@ -382,6 +524,7 @@ class Indexer:
         ).fetchall()
         self._set("zeroshot", len(rows))
         if not rows:
+            self._rebuild_fts(conn, taxonomy, meta_touched)
             return
         zero_shot = self.models.zeroshot(taxonomy)
         touched: list[str] = []
@@ -404,7 +547,7 @@ class Indexer:
             touched.extend(hashes)
             self.state.done += len(chunk)
             conn.commit()
-        self._rebuild_fts(conn, taxonomy, touched)
+        self._rebuild_fts(conn, taxonomy, list(dict.fromkeys(touched + meta_touched)))
 
     # ------------------------------------------------------------ florence
 
@@ -429,9 +572,9 @@ class Indexer:
                         self._error(f"{row['path']}: {error}")
                 if ok:
                     images = [image for _, image in ok]
+                    # Objects only: the Qwen3-VL description replaces Florence's caption.
                     detections = model.detect(images)
-                    captions = model.caption(images)
-                    for (row, _), boxes, caption in zip(ok, detections, captions):
+                    for (row, _), boxes in zip(ok, detections):
                         content_hash = row["hash"]
                         conn.execute("DELETE FROM detections WHERE hash = ?", (content_hash,))
                         conn.execute("DELETE FROM tags WHERE hash = ? AND source = 'florence'", (content_hash,))
@@ -448,9 +591,6 @@ class Indexer:
                             "INSERT OR REPLACE INTO tags(hash, grp, label, score, source) VALUES (?, 'objects', ?, ?, 'florence')",
                             [(content_hash, label, float(count)) for label, count in mapped.items()],
                         )
-                        conn.execute(
-                            "INSERT OR REPLACE INTO captions(hash, text) VALUES (?, ?)", (content_hash, caption)
-                        )
                         self._mark(conn, content_hash, "florence", VERSION)
                         touched.append(content_hash)
                 self.state.done += len(loaded)
@@ -460,6 +600,128 @@ class Indexer:
                     self._rebuild_fts(conn, taxonomy, touched)
                     touched = []
         self._rebuild_fts(conn, taxonomy, touched)
+
+    # ------------------------------------------------------------ describe
+
+    def _stage_describe(self, library: Library, conn, taxonomy: Taxonomy) -> None:
+        """Qwen3-VL description, once per group of versions. Slow: Stop and Continue resume it.
+
+        Runs after `groups`: the same render as preview, final or another version
+        is described once (the final, then the largest) and the others get a copy.
+        """
+        from .models.describer import VERSION, to_search_text
+
+        copied = self._copy_group_descriptions(conn, VERSION)
+        rows = self._describe_pending(conn, VERSION)
+        self._set("describe", len(rows), f"{copied:,} versions reuse a description" if copied else "")
+        if not rows:
+            if copied:
+                self._rebuild_fts(conn, taxonomy, None)
+            return
+        # Make room on the card: SigLIP and Florence load again on their next use.
+        self.models.release("siglip", "florence")
+        self.state.detail = "Loading Qwen3-VL…"
+        model = self.models.describer()
+        touched: list[str] = []
+        try:
+            with ThreadPoolExecutor(max_workers=2, thread_name_prefix="preview") as pool:
+                for start in range(0, len(rows), DESCRIBE_BATCH):
+                    self._checkpoint()
+                    loaded = self._previews(library, rows[start : start + DESCRIBE_BATCH], pool)
+                    ok = [(row, image) for row, image, error in loaded if image is not None]
+                    for row, _, error in loaded:
+                        if error:
+                            self._mark(conn, row["hash"], "describe", VERSION, error)
+                            self._error(f"{row['path']}: {error}")
+                    if ok:
+                        self.state.detail = ok[0][0]["path"]
+                        try:
+                            results = model.describe([image for _, image in ok])
+                        except Exception as err:  # noqa: BLE001 - e.g. out of memory on one batch
+                            import torch
+
+                            if torch.cuda.is_available():
+                                torch.cuda.empty_cache()
+                            results = []
+                            for row, image in ok:
+                                try:
+                                    results.extend(model.describe([image]))
+                                except Exception as single:  # noqa: BLE001
+                                    results.append(None)
+                                    message = f"{type(single).__name__}: {single}"
+                                    self._mark(conn, row["hash"], "describe", VERSION, message)
+                                    self._error(f"{row['path']}: {message}")
+                            del err
+                        for (row, _), data in zip(ok, results):
+                            if data is None:
+                                continue
+                            conn.execute(
+                                "INSERT OR REPLACE INTO descriptions(hash, model, data, text) VALUES (?, ?, ?, ?)",
+                                (row["hash"], VERSION, json.dumps(data, ensure_ascii=False), to_search_text(data)),
+                            )
+                            self._mark(conn, row["hash"], "describe", VERSION)
+                            touched.append(row["hash"])
+                    self.state.done += len(loaded)
+                    conn.commit()
+                    self.lock.beat()
+                    if len(touched) >= 64:
+                        self._rebuild_fts(conn, taxonomy, touched)
+                        touched = []
+        finally:
+            self._rebuild_fts(conn, taxonomy, touched)
+            self.models.release("describer")
+        copied = self._copy_group_descriptions(conn, VERSION)
+        if copied:
+            self._rebuild_fts(conn, taxonomy, None)
+
+    def _describe_pending(self, conn, version: str) -> list:
+        """One representative per group (final first, then the largest), still without a description."""
+        return conn.execute(
+            """WITH ranked AS (
+                 SELECT c.hash, COALESCE(c.group_id, -c.rowid) AS grp,
+                        ROW_NUMBER() OVER (
+                          PARTITION BY COALESCE(c.group_id, -c.rowid)
+                          ORDER BY MAX(CASE WHEN i.kind = 'final' THEN 1 ELSE 0 END) DESC,
+                                   c.width * c.height DESC, c.hash) AS position
+                 FROM content c JOIN images i ON i.hash = c.hash AND i.missing = 0
+                 GROUP BY c.hash
+               ),
+               described_groups AS (
+                 SELECT DISTINCT COALESCE(c.group_id, -c.rowid) AS grp
+                 FROM content c JOIN analysis a ON a.hash = c.hash AND a.stage = 'describe' AND a.version = ?
+               )
+               SELECT r.hash,
+                      (SELECT i.path FROM images i WHERE i.hash = r.hash AND i.missing = 0 LIMIT 1) AS path
+               FROM ranked r
+               WHERE r.position = 1 AND r.grp NOT IN (SELECT grp FROM described_groups)
+               ORDER BY r.hash""",
+            (version,),
+        ).fetchall()
+
+    def _copy_group_descriptions(self, conn, version: str) -> int:
+        """Gives every version in a group the description of the one that was described."""
+        rows = conn.execute(
+            """SELECT c.hash AS target, (
+                     SELECT d.hash FROM content c2 JOIN descriptions d ON d.hash = c2.hash AND d.model = ?
+                     WHERE c2.group_id = c.group_id AND c2.hash <> c.hash LIMIT 1) AS source
+               FROM content c
+               LEFT JOIN analysis a ON a.hash = c.hash AND a.stage = 'describe' AND a.version = ?
+               WHERE c.group_id IS NOT NULL AND a.hash IS NULL""",
+            (version, version),
+        ).fetchall()
+        count = 0
+        for row in rows:
+            if not row["source"]:
+                continue
+            conn.execute(
+                """INSERT OR REPLACE INTO descriptions(hash, model, data, text)
+                   SELECT ?, model, data, text FROM descriptions WHERE hash = ?""",
+                (row["target"], row["source"]),
+            )
+            self._mark(conn, row["target"], "describe", version)
+            count += 1
+        conn.commit()
+        return count
 
     # ----------------------------------------------------------------- fts
 
@@ -475,6 +737,9 @@ class Indexer:
             caption = conn.execute("SELECT text FROM captions WHERE hash = ?", (content_hash,)).fetchone()
             if caption:
                 parts.append(caption["text"])
+            described = conn.execute("SELECT text FROM descriptions WHERE hash = ?", (content_hash,)).fetchone()
+            if described:
+                parts.append(described["text"])
             for tag in conn.execute(
                 "SELECT grp, label, score, source FROM tags WHERE hash = ?", (content_hash,)
             ):

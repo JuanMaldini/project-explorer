@@ -5,7 +5,8 @@ const STAGE_LABELS = {
   ingest: "Reading images (thumbnails, colours)",
   siglip: "SigLIP 2 embeddings",
   zeroshot: "Tagging (space, style, time…)",
-  florence: "Florence-2 objects + captions",
+  florence: "Florence-2 objects",
+  describe: "Qwen3-VL descriptions (slow: Stop and continue later is fine)",
   groups: "Grouping versions",
   publish: "Publishing to the library",
 };
@@ -29,6 +30,14 @@ const IndexerControls = ({ status, onStart, onPause, onResume, onCancel }) => {
   const otherIndexer = lock && !job.running ? lock.host : "";
   const percent = job.total ? Math.min(100, (job.done / job.total) * 100) : 0;
   const dry = job.dryRun && job.summary?.byProject;
+  // Every stage is incremental, so a stopped run continues where it left off.
+  const remaining =
+    counts.pending +
+    Math.max(0, counts.distinct_images - counts.embedded) +
+    Math.max(0, counts.distinct_images - (counts.detected ?? 0)) +
+    Math.max(0, counts.distinct_images - (counts.described ?? 0));
+  const stopped = !job.running && job.summary?.result === "stopped";
+  const logPath = job.summary?.log;
 
   return (
     <div className="indexer-controls">
@@ -52,6 +61,10 @@ const IndexerControls = ({ status, onStart, onPause, onResume, onCancel }) => {
         <div>
           <strong>{counts.embedded.toLocaleString()}</strong>
           <span>analysed</span>
+        </div>
+        <div>
+          <strong>{(counts.described ?? 0).toLocaleString()}</strong>
+          <span>described</span>
         </div>
         <div>
           <strong>{counts.pending.toLocaleString()}</strong>
@@ -90,8 +103,13 @@ const IndexerControls = ({ status, onStart, onPause, onResume, onCancel }) => {
                 Pause
               </button>
             )}
-            <button type="button" className="btn" onClick={onCancel}>
-              Stop
+            <button
+              type="button"
+              className="btn"
+              onClick={onCancel}
+              title="Stops after the current batch. Nothing is lost: Continue picks up from there, even after restarting the app."
+            >
+              Stop (continue later)
             </button>
           </>
         ) : (
@@ -109,10 +127,15 @@ const IndexerControls = ({ status, onStart, onPause, onResume, onCancel }) => {
               className="btn btn--primary"
               disabled={Boolean(otherIndexer)}
               onClick={() => onStart({})}
-              title="Scan, read new/changed images, analyse them and publish"
+              title="Scan, read new/changed images, analyse them and publish. Already analysed images are skipped."
             >
-              Index now
+              {remaining || stopped ? "Continue indexing" : "Index now"}
             </button>
+            {remaining ? (
+              <span className="indexer-controls__note">
+                {remaining.toLocaleString()} steps pending from an earlier run
+              </span>
+            ) : null}
           </>
         )}
         {otherIndexer ? <span className="indexer-controls__note">{otherIndexer} is indexing this library.</span> : null}
@@ -134,7 +157,13 @@ const IndexerControls = ({ status, onStart, onPause, onResume, onCancel }) => {
         </div>
       ) : null}
 
+      {stopped ? <p className="indexer-controls__note">{job.detail}</p> : null}
       {job.lastError ? <p className="indexer-controls__error">{job.lastError}</p> : null}
+      {!job.running && logPath ? (
+        <p className="indexer-controls__note" title={logPath}>
+          Log: {logPath}
+        </p>
+      ) : null}
 
       {dry ? (
         <div className="indexer-controls__dry">
@@ -142,6 +171,14 @@ const IndexerControls = ({ status, onStart, onPause, onResume, onCancel }) => {
             Dry run: <strong>{job.summary.images.toLocaleString()}</strong> images in{" "}
             <strong>{job.summary.projects.toLocaleString()}</strong> projects ({formatBytes(job.summary.bytes)}),{" "}
             {job.summary.folders.toLocaleString()} folders listed.
+            {job.summary.outsideImages ? (
+              <>
+                {" "}
+                Not indexed (outside preview/final folders):{" "}
+                <strong>{job.summary.outsideImages.toLocaleString()}</strong> images in{" "}
+                {job.summary.outsideFolders.toLocaleString()} folders ({formatBytes(job.summary.outsideBytes)}).
+              </>
+            ) : null}
           </p>
           <div className="indexer-controls__table">
             {job.summary.byProject.map((row) => (

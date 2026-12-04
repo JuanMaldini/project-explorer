@@ -1,3 +1,5 @@
+import { useEffect } from "react";
+
 import { FALLBACK_IMAGE_SRC } from "@/lib/imageSrc";
 
 import "./LibraryGate.css";
@@ -8,10 +10,40 @@ import "./LibraryGate.css";
  */
 const LibraryGate = ({ library }) => {
   const others = library.recentLibraries.filter((entry) => entry !== library.libraryPath);
+  // Where the X (or Esc) goes back to: the library that is still open while
+  // switching, or else the last library used.
+  const switchingBack = Boolean(library.switching && library.library);
+  const lastUsed = !switchingBack ? library.recentLibraries[0] || "" : "";
+  const canCancel = switchingBack || Boolean(lastUsed);
+  const backName = switchingBack
+    ? library.library.manifest?.name || library.libraryPath
+    : lastUsed.split(/[\\/]/).filter(Boolean).pop() || lastUsed;
+  const goBack = () => (switchingBack ? library.cancelSwitch() : library.useRecent(lastUsed));
+
+  useEffect(() => {
+    if (!canCancel) return undefined;
+    const onKey = (event) => {
+      if (event.key === "Escape") goBack();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [canCancel, library, lastUsed, switchingBack]);
 
   return (
     <div className="library-gate">
       <div className="library-gate__panel">
+        {canCancel ? (
+          <button
+            type="button"
+            className="library-gate__close"
+            title={`Back to ${backName} (Esc)`}
+            aria-label="Close"
+            disabled={library.busy}
+            onClick={goBack}
+          >
+            ✕
+          </button>
+        ) : null}
         <img className="library-gate__logo" src={FALLBACK_IMAGE_SRC} alt="" />
         <h1 className="library-gate__title">Choose a library</h1>
         <p className="library-gate__lead">
@@ -78,6 +110,20 @@ const LibraryGate = ({ library }) => {
                 </button>
               </div>
             ))}
+          </div>
+        ) : null}
+
+        {canCancel ? (
+          <div className="library-gate__cancel">
+            <button
+              type="button"
+              className="btn"
+              disabled={library.busy}
+              onClick={goBack}
+              title={switchingBack ? library.libraryPath : lastUsed}
+            >
+              Back to {backName}
+            </button>
           </div>
         ) : null}
       </div>

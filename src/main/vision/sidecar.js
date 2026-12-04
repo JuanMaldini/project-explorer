@@ -60,7 +60,13 @@ export const startService = () => {
 
     const proc = spawn(python, ["-m", "pe_vision", "--port", "0", "--token", token, "--parent-pid", String(process.pid)], {
       cwd: serviceDir(),
-      env: { ...process.env, PYTHONUNBUFFERED: "1", PYTHONIOENCODING: "utf-8" },
+      env: {
+        ...process.env,
+        PYTHONUNBUFFERED: "1",
+        PYTHONIOENCODING: "utf-8",
+        // The service refuses to index unless told it runs on the indexing PC (dev build).
+        PE_VISION_ALLOW_INDEX: app.isPackaged ? "0" : "1",
+      },
       windowsHide: true,
       stdio: ["ignore", "pipe", "pipe"],
     });

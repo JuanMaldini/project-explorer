@@ -52,7 +52,8 @@ contextBridge.exposeInMainWorld("electronAPI", {
     saveScanConfig: (config) => ipcRenderer.invoke("library-save-scan-config", config),
     pickScanRoot: () => ipcRenderer.invoke("library-pick-scan-root"),
 
-    // Python vision service
+    // Python vision service. Indexing exists only in dev builds.
+    canIndex: ipcRenderer.sendSync("vision-can-index") === true,
     getStatus: () => ipcRenderer.invoke("vision-status"),
     getServiceLog: () => ipcRenderer.invoke("vision-service-log"),
     startIndex: (options) => ipcRenderer.invoke("vision-index-start", options),
@@ -67,6 +68,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
     searchSimilar: (query) => ipcRenderer.invoke("vision-search-similar", query),
     getFacets: () => ipcRenderer.invoke("vision-facets"),
     getImage: (hash) => ipcRenderer.invoke("vision-image", hash),
+    askImage: (hash, question) => ipcRenderer.invoke("vision-image-ask", hash, question),
     showInFolder: (targetPath) => ipcRenderer.invoke("vision-show-in-folder", targetPath),
     /** Real path of a dropped file (empty for images dragged from a browser). */
     pathForFile: (file) => {

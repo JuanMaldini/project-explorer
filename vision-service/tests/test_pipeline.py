@@ -113,3 +113,84 @@ def test_palette_names_colors(library_dir):
     palette = Palette(taxonomy["colors"])
     blue = Image.new("RGB", (64, 64), (45, 95, 166))
     assert palette.extract(blue)[0]["name"] == "blue"
+
+
+def test_dry_run_writes_log_and_counts_outside(local_cache, library_dir, source_tree):
+    before = snapshot_tree(source_tree)
+    library = open_library(library_dir)
+    indexer = Indexer(NoModels())
+    indexer.start(library, dry_run=True)
+    deadline = time.time() + 30
+    while indexer.state.running and time.time() < deadline:
+        time.sleep(0.05)
+    summary = indexer.state.summary
+    assert summary["images"] == 4
+    # notes.jpg sits in the project root, outside preview/final (textures is excluded).
+    assert summary["outsideImages"] == 1
+    assert summary["outsideTop"][0]["sample"] == "notes.jpg"
+    logs = library_dir / "logs"
+    report = json.loads((logs / "dryrun-latest.json").read_text(encoding="utf-8"))
+    assert report["summary"]["images"] == 4
+    assert any(p.suffix == ".txt" and p.name.startswith("dryrun-") for p in logs.iterdir())
+    assert snapshot_tree(source_tree) == before
+
+
+def test_index_run_writes_log(local_cache, library_dir, source_tree):
+    library = open_library(library_dir)
+    state = run(Indexer(NoModels()), library, ["scan", "ingest"])
+    assert state.summary["result"] == "finished"
+    report = json.loads((library_dir / "logs" / "index-latest.json").read_text(encoding="utf-8"))
+    assert [s["stage"] for s in report["stages"]] == ["scan", "ingest"]
+    assert report["stages"][1]["done"] == 4
+
+
+def test_meta_tags():
+    from pe_vision.pipeline import meta_tags
+
+    assert dict(meta_tags(3840, 2160, False)) == {"media": "still", "format": "landscape", "resolution": "res4k"}
+    assert dict(meta_tags(1080, 1920, True)) == {"media": "animation", "format": "portrait", "resolution": "hd"}
+    assert dict(meta_tags(8000, 2000, False))["format"] == "panoramic"
+
+
+def test_meta_groups_are_not_zero_shot():
+    import json as _json
+
+    from conftest import REPO
+    from pe_vision.taxonomy import Taxonomy
+    from pe_vision.zeroshot import ZeroShot
+
+    class FakeSiglip:
+        def embed_texts(self, texts):
+            return np.ones((len(texts), 4), dtype=np.float32)
+
+    raw = _json.loads((REPO / "resources" / "vision" / "taxonomy.default.json").read_text(encoding="utf-8"))
+    groups = {g for g, *_ in ZeroShot(FakeSiglip(), Taxonomy(raw)).groups}
+    assert {"program", "camera", "imagetype", "people", "weather"} <= groups
+    assert not groups & {"format", "resolution", "media"}
+
+
+def test_describe_once_per_group(local_cache, library_dir, source_tree):
+    """Preview and final of the same render share one Qwen description."""
+    calls = []
+
+    class FakeDescriber:
+        def describe(self, images):
+            calls.append(len(images))
+            return [{"description": "a waiting room", "keywords": ["sofa"]} for _ in images]
+
+    class Models(NoModels):
+        def describer(self):
+            return FakeDescriber()
+
+        def release(self, *names):
+            pass
+
+    library = open_library(library_dir)
+    run(Indexer(Models()), library, ["scan", "ingest", "groups", "describe"])
+    conn = db.connect(library.work_db)
+    distinct = conn.execute("SELECT COUNT(*) FROM content").fetchone()[0]
+    groups = conn.execute("SELECT COUNT(DISTINCT group_id) FROM content").fetchone()[0]
+    described = conn.execute("SELECT COUNT(*) FROM descriptions").fetchone()[0]
+    assert groups < distinct            # the ARC029 preview + final form one group
+    assert sum(calls) == groups         # Qwen ran once per group
+    assert described == distinct        # and every version got the description

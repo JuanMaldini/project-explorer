@@ -45,6 +45,8 @@ class ZeroShot:
             if not items:
                 continue
             group_raw = (taxonomy.raw.get("groups") or {}).get(group_id) or {}
+            if group_raw.get("source") == "meta":
+                continue  # computed from file data, not by SigLIP
             self.groups.append(
                 (
                     group_id,

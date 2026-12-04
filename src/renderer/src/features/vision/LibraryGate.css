@@ -8,6 +8,7 @@
 }
 
 .library-gate__panel {
+  position: relative;
   width: min(720px, 100%);
   display: flex;
   flex-direction: column;
@@ -116,4 +117,29 @@
 
 .library-gate__forget {
   color: var(--text-faint);
+}
+
+.library-gate__cancel {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 20px;
+}
+
+.library-gate__close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: var(--radius-sm, 6px);
+  background: transparent;
+  color: var(--text-muted, inherit);
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.library-gate__close:hover {
+  background: var(--surface-hover, rgba(127, 127, 127, 0.15));
+  color: var(--text, inherit);
 }

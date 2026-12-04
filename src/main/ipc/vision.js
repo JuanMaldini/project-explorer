@@ -17,6 +17,7 @@ import {
 } from "../vision/library.js";
 import { callService, isServiceRunning, serviceLog } from "../vision/sidecar.js";
 import {
+  canIndex,
   getActiveLibraryPath,
   setActiveLibraryPath,
   visionCacheDir,
@@ -87,6 +88,11 @@ const ensureService = async () => {
   return callService("POST", "/library/open", { path: libraryPath });
 };
 
+const indexOnly = (handler) => async (...args) => {
+  if (!canIndex()) throw new Error("Indexing is not available in this build");
+  return handler(...args);
+};
+
 const service = (method, route) => async (_event, body) => {
   await ensureService();
   return callService(method, route, body);
@@ -133,32 +139,38 @@ export const registerVisionIpc = () => {
     readScanConfig(await activeLibraryPath()),
   );
 
-  ipcMain.handle("library-save-scan-config", async (_event, config) => {
-    const libraryPath = await activeLibraryPath();
-    const saved = await writeScanConfig(libraryPath, config);
-    if (isServiceRunning()) await callService("POST", "/library/reload").catch(() => {});
-    return saved;
-  });
+  ipcMain.handle(
+    "library-save-scan-config",
+    indexOnly(async (_event, config) => {
+      const libraryPath = await activeLibraryPath();
+      const saved = await writeScanConfig(libraryPath, config);
+      if (isServiceRunning()) await callService("POST", "/library/reload").catch(() => {});
+      return saved;
+    }),
+  );
 
   /** Folder picker for scan roots: only ever read, never written. */
-  ipcMain.handle("library-pick-scan-root", async () => {
+  ipcMain.handle("library-pick-scan-root", indexOnly(async () => {
     const { canceled, filePaths } = await dialog.showOpenDialog({
       title: "Folder with projects to index (read-only)",
       properties: ["openDirectory"],
     });
     return canceled || !filePaths?.length ? null : filePaths[0];
-  });
+  }));
 
   /* ------------------------------------------------------------- service */
 
   ipcMain.handle("vision-status", async () => ensureService());
   ipcMain.handle("vision-service-log", () => serviceLog());
+  ipcMain.on("vision-can-index", (event) => {
+    event.returnValue = canIndex();
+  });
 
-  ipcMain.handle("vision-index-start", service("POST", "/index/start"));
+  ipcMain.handle("vision-index-start", indexOnly(service("POST", "/index/start")));
   ipcMain.handle("vision-index-status", service("GET", "/index/status"));
-  ipcMain.handle("vision-index-pause", service("POST", "/index/pause"));
-  ipcMain.handle("vision-index-resume", service("POST", "/index/resume"));
-  ipcMain.handle("vision-index-cancel", service("POST", "/index/cancel"));
+  ipcMain.handle("vision-index-pause", indexOnly(service("POST", "/index/pause")));
+  ipcMain.handle("vision-index-resume", indexOnly(service("POST", "/index/resume")));
+  ipcMain.handle("vision-index-cancel", indexOnly(service("POST", "/index/cancel")));
 
   ipcMain.handle("vision-search", service("POST", "/search"));
   ipcMain.handle("vision-search-image", service("POST", "/search/image"));
@@ -169,6 +181,12 @@ export const registerVisionIpc = () => {
     await ensureService();
     if (!/^[0-9a-f]{32}$/.test(String(hash))) throw new Error("Bad image id");
     return callService("GET", `/image/${hash}`);
+  });
+
+  ipcMain.handle("vision-image-ask", async (_event, hash, question) => {
+    await ensureService();
+    if (!/^[0-9a-f]{32}$/.test(String(hash))) throw new Error("Bad image id");
+    return callService("POST", `/image/${hash}/ask`, { question: String(question ?? "") });
   });
 
   /**

@@ -31,7 +31,7 @@ def present_sql(taxonomy: Taxonomy, alias: str = "t") -> str:
     single = [g for g, meta in taxonomy.groups.items() if not meta["multi"]]
     names = ",".join(f"'{g}'" for g in single) or "''"
     return (
-        f"({alias}.source = 'florence'"
+        f"({alias}.source IN ('florence', 'meta')"
         f" OR ({alias}.grp IN ({names}) AND {alias}.score >= {SINGLE_MIN})"
         f" OR ({alias}.grp NOT IN ({names}) AND {alias}.score >= {MULTI_MIN}))"
     )

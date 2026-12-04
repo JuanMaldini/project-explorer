@@ -1,4 +1,4 @@
-"""Florence-2: object detection with boxes, and a detailed caption."""
+"""Florence-2: object detection with boxes (and a caption, no longer used while indexing)."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ import torch
 from PIL import Image
 
 MODEL_ID = "florence-community/Florence-2-large"
-VERSION = "florence2-large:od3:dcap1"
+VERSION = "florence2-large:od3"  # objects only; Qwen3-VL writes the descriptions
 
 OD = "<OD>"
 # <MORE_DETAILED_CAPTION> is ~4x slower for little search value on renders.

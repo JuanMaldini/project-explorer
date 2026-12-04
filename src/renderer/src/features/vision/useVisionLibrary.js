@@ -14,6 +14,9 @@ export const useVisionLibrary = () => {
   const [status, setStatus] = useState(EMPTY);
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
+  // "Switch library" only shows the picker: the current library stays open
+  // (and saved) until another one is actually chosen, so it can be cancelled.
+  const [switching, setSwitching] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -44,7 +47,10 @@ export const useVisionLibrary = () => {
     setBusy(true);
     try {
       const next = await call();
-      if (next && !next.cancelled) setStatus({ ...EMPTY, ...next });
+      if (next && !next.cancelled) {
+        setStatus({ ...EMPTY, ...next });
+        if (next.library) setSwitching(false);
+      }
       return next;
     } catch (err) {
       // Errors cross IPC as "Error invoking remote method '…': Error: <message>".
@@ -60,10 +66,18 @@ export const useVisionLibrary = () => {
     ...status,
     ready,
     busy,
+    switching,
     open: () => run(() => api().openLibrary()),
     create: () => run(() => api().createLibrary()),
     useRecent: (libraryPath) => run(() => api().useRecentLibrary(libraryPath)),
     forgetRecent: (libraryPath) => run(() => api().forgetRecentLibrary(libraryPath)),
-    close: () => run(() => api().closeLibrary()),
+    close: () => {
+      setStatus((current) => ({ ...current, error: "" }));
+      setSwitching(true);
+    },
+    cancelSwitch: () => {
+      setStatus((current) => ({ ...current, error: "" }));
+      setSwitching(false);
+    },
   };
 };

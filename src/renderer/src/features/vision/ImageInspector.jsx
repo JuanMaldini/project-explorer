@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 
+import { ImageAsk, ImageDescription } from "./ImageAsk";
+
 import ModalShell from "@/components/Modal/ModalShell";
 import { handleImageError } from "@/lib/imageSrc";
 
@@ -17,6 +19,14 @@ const GROUP_LABELS = {
   lighting: "Iluminación",
   material: "Materiales",
   objects: "Objetos",
+  program: "Programa",
+  camera: "Toma",
+  imagetype: "Tipo de imagen",
+  people: "Gente y vehículos",
+  weather: "Clima y estación",
+  format: "Formato",
+  resolution: "Resolución",
+  media: "Medio",
 };
 
 /**
@@ -110,7 +120,11 @@ const ImageInspector = ({ item, toImage, thumbOf, search, onClose, onOpen, onSim
                 </span>
               </div>
 
-              {detail.caption ? <p className="inspector__caption">{detail.caption}</p> : null}
+              <ImageDescription description={detail.description} />
+              {detail.caption && !detail.description ? (
+                <p className="inspector__caption">{detail.caption}</p>
+              ) : null}
+              <ImageAsk hash={item.hash} />
 
               {Object.entries(tagsByGroup).map(([group, tags]) => (
                 <div key={group} className="inspector__tags">
@@ -156,6 +170,14 @@ const ImageInspector = ({ item, toImage, thumbOf, search, onClose, onOpen, onSim
                 {detail.files.map((file) => (
                   <div key={file.path} className={`inspector__file ${file.missing ? "is-missing" : ""}`}>
                     <span className={`inspector__kind inspector__kind--${file.kind}`}>{file.kind}</span>
+                    {file.seq_frames ? (
+                      <span
+                        className="inspector__kind"
+                        title={`Frame ${file.seq_index} of the sequence ${file.seq_name}`}
+                      >
+                        {file.seq_frames.toLocaleString()} frames
+                      </span>
+                    ) : null}
                     <span className="inspector__path" title={file.path}>
                       {/* LRM keeps the trailing backslashes in place inside the rtl ellipsis trick. */}
                       {`\u200E${file.path}\u200E`}

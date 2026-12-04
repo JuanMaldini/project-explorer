@@ -23,10 +23,11 @@ before and after a full indexing run.
 npm run vision:setup        # = cd vision-service && uv sync  (Python 3.11, torch CUDA 13)
 ```
 
-The models download on first use to `%LOCALAPPDATA%\ProjectExplorer\models` (~6 GB):
+The models download on first use to `%LOCALAPPDATA%\ProjectExplorer\models` (~15 GB):
 
 - `google/siglip2-so400m-patch16-384`: embeddings for image/text search and zero-shot tags
 - `florence-community/Florence-2-large`: object detection with boxes, and captions
+- `Qwen/Qwen3-VL-4B-Instruct` (4-bit, ~3 GB VRAM, 8.9 GB download): detailed descriptions, and questions about an image
 
 ## Pipeline (incremental, resumable)
 
@@ -36,12 +37,19 @@ The models download on first use to `%LOCALAPPDATA%\ProjectExplorer\models` (~6 
 | ingest   | reads each new or changed file once: hash, 512px thumbnail (library), 1536px preview (local), pHash, palette |
 | siglip   | 1152-d embedding per image (fp16)                                                                          |
 | zeroshot | setting, time, space, style, lighting, materials, objects from `config/taxonomy.json`; reads no images      |
-| florence | objects with boxes + detailed caption                                                                      |
+| florence | objects with boxes (the description comes from Qwen3-VL)                                                                      |
+| describe | Qwen3-VL: description, space, style, materials, lighting, camera, visible text, keywords (~5 s/image, batch 4) |
 | groups   | the same render as preview, final or another version → one group                                           |
 | publish  | a self-contained copy of the DB in `<library>/db/`, for the other PCs                                       |
 
 Analysis is keyed by file *content*, so identical copies are analysed once.
 Editing the taxonomy only re-runs `zeroshot`.
+
+## Logs
+
+Every dry run and indexing run writes `<library>/logs/dryrun-*.json|txt` and `index-*.json|txt`
+(plus `*-latest.json`): totals, time per stage, problems, and images left out because they are
+not inside an include folder.
 
 ## Run / test by hand
 

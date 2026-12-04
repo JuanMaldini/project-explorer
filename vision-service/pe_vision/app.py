@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import threading
 import time
@@ -31,6 +32,7 @@ class Models:
         self._siglip = None
         self._florence = None
         self._zeroshot = None
+        self._describer = None
 
     def siglip(self):
         with self._lock:
@@ -48,6 +50,30 @@ class Models:
                 self._florence = Florence()
             return self._florence
 
+    def describer(self):
+        """Qwen3-VL in 4-bit (~3 GB): descriptions while indexing, live questions."""
+        with self._lock:
+            if self._describer is None:
+                from .models.describer import Describer
+
+                self._describer = Describer()
+            return self._describer
+
+    def release(self, *names: str) -> None:
+        """Frees GPU memory (the next use loads the model again)."""
+        with self._lock:
+            for name in names:
+                setattr(self, f"_{name}", None)
+                if name == "siglip":
+                    self._zeroshot = None
+        import gc
+
+        import torch
+
+        gc.collect()
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+
     def zeroshot(self, taxonomy: Taxonomy):
         """Taxonomy text vectors, computed once per taxonomy version."""
         siglip = self.siglip()
@@ -59,7 +85,11 @@ class Models:
             return self._zeroshot[1]
 
     def status(self) -> dict:
-        return {"siglip": self._siglip is not None, "florence": self._florence is not None}
+        return {
+            "siglip": self._siglip is not None,
+            "florence": self._florence is not None,
+            "describer": self._describer is not None,
+        }
 
 
 class Service:
@@ -130,7 +160,8 @@ def create_app(token: str) -> FastAPI:
     def warm_up():
         try:
             service.models.zeroshot(service.taxonomy)
-            service.models.florence()
+            if os.environ.get("PE_VISION_ALLOW_INDEX", "1") == "1":
+                service.models.florence()
         except Exception:  # noqa: BLE001 - the first real query will report it
             pass
 
@@ -159,7 +190,8 @@ def create_app(token: str) -> FastAPI:
                      (SELECT COUNT(DISTINCT group_id) FROM content WHERE group_id IS NOT NULL) AS groups_count,
                      (SELECT COUNT(DISTINCT project_code) FROM images WHERE project_code <> '' AND missing = 0) AS projects,
                      (SELECT COUNT(*) FROM embeddings) AS embedded,
-                     (SELECT COUNT(*) FROM captions) AS captioned"""
+                     (SELECT COUNT(*) FROM analysis WHERE stage = 'florence') AS detected,
+                     (SELECT COUNT(*) FROM descriptions) AS described"""
             ).fetchone()
             local_version = int(db.get_meta(conn, "version", "0") or 0)
             scanned_at = float(db.get_meta(conn, "scanned_at", "0") or 0)
@@ -184,8 +216,13 @@ def create_app(token: str) -> FastAPI:
 
     # ---------------------------------------------------------------- index
 
+    def allow_index():
+        if os.environ.get("PE_VISION_ALLOW_INDEX", "1") != "1":
+            raise HTTPException(403, "Indexing is not available in this build")
+
     @app.post("/index/start")
     def index_start(body: dict | None = None):
+        allow_index()
         body = body or {}
         library = service.require()
         service.indexer.start(library, stages=body.get("stages"), dry_run=bool(body.get("dryRun")))
@@ -323,7 +360,8 @@ def create_app(token: str) -> FastAPI:
             files = [
                 dict(r)
                 for r in conn.execute(
-                    "SELECT path, project_code, project_dir, kind, size, mtime, missing FROM images WHERE hash = ?"
+                    "SELECT path, project_code, project_dir, kind, size, mtime, missing, seq_name, seq_frames, seq_index"
+                    " FROM images WHERE hash = ?"
                     " ORDER BY missing, CASE kind WHEN 'final' THEN 0 WHEN 'preview' THEN 1 ELSE 2 END, mtime DESC",
                     (content_hash,),
                 )
@@ -350,6 +388,7 @@ def create_app(token: str) -> FastAPI:
                 )
             ]
             caption = conn.execute("SELECT text FROM captions WHERE hash = ?", (content_hash,)).fetchone()
+            described = conn.execute("SELECT data FROM descriptions WHERE hash = ?", (content_hash,)).fetchone()
             group = []
             if content["group_id"]:
                 group = [
@@ -373,10 +412,48 @@ def create_app(token: str) -> FastAPI:
             "detections": detections,
             "colors": colors,
             "caption": caption["text"] if caption else "",
+            "description": json.loads(described["data"]) if described else None,
             "group": group,
             "thumb": str(library.thumb_path(content_hash)),
             "preview": str(preview) if preview.exists() else "",
         }
+
+    @app.post("/image/{content_hash}/ask")
+    def image_ask(content_hash: str, body: dict):
+        """A free question about one indexed image, answered by Qwen3-VL (needs a GPU)."""
+        library = service.require()
+        question = str(body.get("question") or "").strip()
+        if not question:
+            raise HTTPException(400, "Empty question")
+        if len(question) > 500:
+            raise HTTPException(400, "Question too long")
+        if service.indexer.state.running:
+            raise HTTPException(409, "Indexing is running: ask again when it finishes")
+        import torch
+
+        if not torch.cuda.is_available():
+            raise HTTPException(501, "Questions need an NVIDIA GPU on this PC")
+        conn = service.conn()
+        try:
+            row = conn.execute(
+                "SELECT path FROM images WHERE hash = ? AND missing = 0 LIMIT 1", (content_hash,)
+            ).fetchone()
+        finally:
+            conn.close()
+        from PIL import Image
+
+        from .ingest import load_preview
+
+        try:
+            image = load_preview(library, content_hash, row["path"] if row else None)
+        except (OSError, ValueError):
+            thumb = library.thumb_path(content_hash)
+            if not thumb.exists():
+                raise HTTPException(404, "Image not available") from None
+            image = Image.open(thumb).convert("RGB")
+        started = time.perf_counter()
+        answer = service.models.describer().ask(image, question)
+        return {"answer": answer, "ms": round((time.perf_counter() - started) * 1000, 1)}
 
     # --------------------------------------------------------------- facets
 

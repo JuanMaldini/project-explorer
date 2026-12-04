@@ -81,4 +81,9 @@ test("normalizeScanConfig fills defaults and cleans values", () => {
   assert.deepEqual(config.extensions, [".jpg", ".tif"]);
   assert.ok(config.excludeFolders.includes("textures"));
   assert.deepEqual(normalizeScanConfig(null).roots, []);
+  assert.equal(normalizeScanConfig(null).includeMatch, "contains");
+  const kept = normalizeScanConfig({ includeMatch: "exact", sequenceMinFrames: "48", sequenceSamples: 0 });
+  assert.equal(kept.includeMatch, "exact");
+  assert.equal(kept.sequenceMinFrames, 48);
+  assert.equal(kept.sequenceSamples, 3);
 });

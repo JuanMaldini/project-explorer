@@ -31,11 +31,24 @@ export const TAXONOMY_FILE = "config/taxonomy.json";
 
 export const DEFAULT_SCAN_CONFIG = {
   roots: [],
-  /** Only images under a folder with one of these names are indexed. */
-  includeFolders: ["preview", "previews", "final", "finals"],
+  /**
+   * Only images under a folder whose name contains one of these words are
+   * indexed ("RENDERS FINALES", "Preview2", "new preview"). With
+   * includeMatch "exact" the name must be the word (any case, singular/plural).
+   */
+  includeFolders: ["preview", "final", "render", "anim"],
+  includeMatch: "contains",
   extensions: [".jpg", ".jpeg", ".png", ".tif", ".tiff"],
-  /** Folder names never descended into (case-insensitive). */
-  excludeFolders: ["textures", "texturas", "textura", "maps", "tex", "_backup", "backup", "old", "$recycle.bin"],
+  /** Folder names never descended into (case-insensitive); "*" is a wildcard ("fondo*", "*.fbm"). */
+  excludeFolders: [
+    "textures", "texturas", "textura", "maps", "tex", "_backup", "backup", "old", "$recycle.bin",
+    "test", "fondo*", "background*", "mascara*", "grabviewport*", "texture", "modellib", "*.fbm",
+    "pases*", "passes*", "render elements*", "elementos*",
+  ],
+  /** A run of at least this many numbered frames in one folder is one animation shot... */
+  sequenceMinFrames: 24,
+  /** ...indexed by this many evenly spread frames (first, middle, last). */
+  sequenceSamples: 3,
 };
 
 /** Three capitals and three digits, not glued to more of either: `ARC029`. */
@@ -104,6 +117,10 @@ export const checkScanRoot = (root, libraryPath) => {
 
 export const normalizeScanConfig = (raw) => {
   const source = raw && typeof raw === "object" ? raw : {};
+  const count = (value, fallback, min) => {
+    const n = Number.parseInt(value, 10);
+    return Number.isFinite(n) && n >= min ? n : fallback;
+  };
   const list = (value, fallback) =>
     Array.isArray(value)
       ? [...new Set(value.map((item) => String(item ?? "").trim()).filter(Boolean))]
@@ -120,5 +137,8 @@ export const normalizeScanConfig = (raw) => {
     excludeFolders: list(source.excludeFolders, DEFAULT_SCAN_CONFIG.excludeFolders).map((v) =>
       v.toLowerCase(),
     ),
+    includeMatch: source.includeMatch === "exact" ? "exact" : DEFAULT_SCAN_CONFIG.includeMatch,
+    sequenceMinFrames: count(source.sequenceMinFrames, DEFAULT_SCAN_CONFIG.sequenceMinFrames, 2),
+    sequenceSamples: count(source.sequenceSamples, DEFAULT_SCAN_CONFIG.sequenceSamples, 1),
   };
 };

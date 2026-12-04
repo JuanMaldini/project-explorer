@@ -63,7 +63,7 @@ def dry_run_text(report: dict) -> str:
         f"Dry run  {time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(report['startedAt']))}"
         f"  ({_duration(report['seconds'])})  host {report['host']}",
         "Roots: " + ", ".join(report["roots"]),
-        "Include folders: " + ", ".join(report["includeFolders"]),
+        f"Include folders ({report.get('includeMatch', 'exact')}): " + ", ".join(report["includeFolders"]),
         "",
         f"To index: {s['images']:,} images in {s['projects']:,} projects ({_size(s['bytes'])}),"
         f" {s['folders']:,} folders listed",

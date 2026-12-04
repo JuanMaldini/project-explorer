@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 
 from pe_vision.library import ScanConfig, extract_code
@@ -61,7 +62,12 @@ def test_folder_rule_ignores_case_and_number(tmp_path):
         "Final": "final",
         "FINALES": "final",
         "Finals": "final",
+        "previewing": "preview",  # "contains" mode (the default)
     }
+    exact = ScanConfig.from_json(
+        {"roots": [str(tmp_path)], "includeFolders": ["preview", "finals"], "includeMatch": "exact"}
+    )
+    assert "previewing" not in {Path(f.path).parent.name for f in scan(exact)}
 
 
 def test_frame_sequences_are_sampled(tmp_path):
@@ -80,3 +86,50 @@ def test_frame_sequences_are_sampled(tmp_path):
     assert [f.seq_index for f in frames] == [0, 50, 99]
     assert frames[0].seq_name == "CAM01_####.png" and frames[0].seq_frames == 100
     assert [f for f in found if not f.seq_name][0].path.endswith("MOC004-Hero View.jpg")
+
+
+def test_include_folders_match_words_in_the_name(tmp_path):
+    from pe_vision.library import ScanConfig
+    from pe_vision.scanner import scan
+
+    root = tmp_path / "jobs" / "ARC031-EmBARq"
+    names = ["RENDERS FINALES", "Preview2", "new preview", "scene final", "renders test", "render pruebas", "Modelos"]
+    for name in names:
+        (root / name).mkdir(parents=True)
+        (root / name / "view.jpg").write_bytes(b"x")
+    found = {os.path.basename(os.path.dirname(f.path)): f.kind for f in scan(ScanConfig.from_json({"roots": [str(tmp_path / "jobs")]}))}
+    assert found == {
+        "RENDERS FINALES": "final", "Preview2": "preview", "new preview": "preview",
+        "scene final": "final", "renders test": "other", "render pruebas": "other",
+    }
+    exact = ScanConfig.from_json({"roots": [str(tmp_path / "jobs")], "includeFolders": ["preview"], "includeMatch": "exact"})
+    assert list(scan(exact)) == []
+
+
+def test_exclude_prefixes_and_anim_folders(tmp_path):
+    from pe_vision.library import ScanConfig
+    from pe_vision.scanner import scan
+
+    root = tmp_path / "jobs" / "DEM002-Satellite"
+    for rel in ["ANIMACION/10", "RENDERS/FONDO", "RENDERS/fondo.fbm", "RENDERS/mascara sala", "RENDERS/test",
+                "RENDERS/grabviewport", "RENDERS FINALES FONDO BLANCO", "renders test"]:
+        (root / rel).mkdir(parents=True)
+        (root / rel / "a.jpg").write_bytes(b"x")
+    config = ScanConfig.from_json({"roots": [str(tmp_path / "jobs")]})
+    kept = sorted(os.path.relpath(os.path.dirname(f.path), root).replace(os.sep, "/") for f in scan(config))
+    assert kept == ["ANIMACION/10", "RENDERS FINALES FONDO BLANCO", "renders test"]
+
+
+def test_project_folder_name_does_not_count(tmp_path):
+    from pe_vision.library import ScanConfig
+    from pe_vision.scanner import scan
+
+    project = tmp_path / "jobs" / "SWC002-KNOA Pharma Animation"
+    for rel in ["Base/Modelos/modelLib/texture", "Base/Modelos/FOndo.fbm", "Base/wetransfer", "Final", "Final/CAMARA 1"]:
+        (project / rel).mkdir(parents=True)
+        (project / rel / "a.jpg").write_bytes(b"x")
+    kept = sorted(
+        os.path.relpath(os.path.dirname(f.path), project).replace(os.sep, "/")
+        for f in scan(ScanConfig.from_json({"roots": [str(tmp_path / "jobs")]}))
+    )
+    assert kept == ["Final", "Final/CAMARA 1"]

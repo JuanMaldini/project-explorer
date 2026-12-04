@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 
 import "./FacetsPanel.css";
 
-const KIND_LABELS = { final: "Finals", preview: "Previews", other: "Other" };
+const KIND_LABELS = { final: "Finals", preview: "Previews", other: "Renders" };
 
 const Group = ({ title, children, defaultOpen = true }) => {
   const [open, setOpen] = useState(defaultOpen);

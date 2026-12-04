@@ -9,6 +9,7 @@ Layout of the local cache (this PC only, never shared):
 
 from __future__ import annotations
 
+import fnmatch
 import json
 import os
 import re
@@ -25,9 +26,18 @@ PROJECT_CODE = re.compile(r"(?<![A-Za-z])([A-Z]{3}\d{3})(?!\d)")
 
 DEFAULT_SCAN = {
     "roots": [],
-    "includeFolders": ["preview", "previews", "final", "finals"],
+    # A folder counts when its name *contains* one of these words ("RENDERS FINALES",
+    # "Preview2", "new preview"); with includeMatch "exact" it must be the word itself.
+    "includeFolders": ["preview", "final", "render", "anim"],
+    "includeMatch": "contains",
     "extensions": [".jpg", ".jpeg", ".png", ".tif", ".tiff"],
-    "excludeFolders": ["textures", "texturas", "textura", "maps", "tex", "_backup", "backup", "old", "$recycle.bin"],
+    # Exact folder names, or patterns with "*" ("fondo*" skips "FONDO" but not
+    # "renders finales fondo blanco"; "*.fbm" skips FBX texture folders).
+    "excludeFolders": [
+        "textures", "texturas", "textura", "maps", "tex", "_backup", "backup", "old", "$recycle.bin",
+        "test", "fondo*", "background*", "mascara*", "grabviewport*", "texture", "modellib", "*.fbm",
+        "pases*", "passes*", "render elements*", "elementos*",
+    ],
     # Animation frame sequences (CAM01_0000.png, CAM01_0001.png, ...): a folder run of at
     # least `sequenceMinFrames` numbered files is one shot, indexed by `sequenceSamples` frames.
     "sequenceMinFrames": 24,
@@ -72,8 +82,11 @@ class ScanConfig:
     include_folders: set[str]
     extensions: set[str]
     exclude_folders: set[str]
+    exclude_patterns: tuple[str, ...] = ()
     sequence_min_frames: int = 24
     sequence_samples: int = 3
+    include_words: tuple[str, ...] = ()
+    include_match: str = "contains"
 
     @classmethod
     def from_json(cls, raw: dict) -> "ScanConfig":
@@ -83,10 +96,21 @@ class ScanConfig:
             roots=[str(r).strip() for r in merged["roots"] if str(r).strip()],
             include_folders=folder_forms(merged["includeFolders"]),
             extensions={e if e.startswith(".") else "." + e for e in low(merged["extensions"])},
-            exclude_folders=low(merged["excludeFolders"]),
+            exclude_folders={e for e in low(merged["excludeFolders"]) if "*" not in e},
+            exclude_patterns=tuple(sorted(e for e in low(merged["excludeFolders"]) if "*" in e)),
+            include_words=tuple(sorted(low(merged["includeFolders"]))),
+            include_match="exact" if merged.get("includeMatch") == "exact" else "contains",
             sequence_min_frames=max(2, int(merged.get("sequenceMinFrames") or 24)),
             sequence_samples=max(1, int(merged.get("sequenceSamples") or 3)),
         )
+
+
+def is_excluded(name: str, config: "ScanConfig") -> bool:
+    """Exact names, or patterns with "*" ("fondo*", "*.fbm"), any case."""
+    low = name.lower()
+    if low in config.exclude_folders:
+        return True
+    return any(fnmatch.fnmatchcase(low, pattern) for pattern in config.exclude_patterns)
 
 
 @dataclass

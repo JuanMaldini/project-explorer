@@ -19,7 +19,7 @@ from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from dataclasses import dataclass
 from typing import Callable, Iterator
 
-from .library import ScanConfig, extract_code
+from .library import ScanConfig, extract_code, is_excluded
 
 
 @dataclass(frozen=True)
@@ -46,9 +46,13 @@ class _Dir:
     project_dir: str
 
 
-def _kind_for(name: str, include: set[str]) -> str:
+def _kind_for(name: str, config: ScanConfig) -> str:
+    """'' when the folder is not an include folder; else final | preview | other (renders...)."""
     low = name.lower()
-    if low not in include:
+    if config.include_match == "exact":
+        if low not in config.include_folders:
+            return ""
+    elif not any(word in low for word in config.include_words):
         return ""
     if "final" in low:
         return "final"
@@ -126,7 +130,7 @@ def _list(entry: _Dir, config: ScanConfig, count_outside: bool = False):
                 try:
                     if item.is_dir(follow_symlinks=False):
                         low = name.lower()
-                        if low in config.exclude_folders or name.startswith((".", "$", "~")):
+                        if is_excluded(name, config) or name.startswith((".", "$", "~")):
                             continue
                         code = extract_code(name)
                         # The topmost folder with a code is the project; failing
@@ -142,7 +146,11 @@ def _list(entry: _Dir, config: ScanConfig, count_outside: bool = False):
                                 path=item.path,
                                 root=entry.root,
                                 depth=entry.depth + 1,
-                                kind=_kind_for(name, config.include_folders) or entry.kind,
+                                # The project folder's own name never counts: "XYZ001 Animation"
+                                # or "XYZ001 Renderings" would pull in the whole project.
+                                kind=entry.kind
+                                if project_dir == item.path
+                                else (_kind_for(name, config) or entry.kind),
                                 code=code or entry.code,
                                 project_dir=project_dir,
                             )
@@ -224,7 +232,7 @@ def scan(
                 path=root,
                 root=root,
                 depth=0,
-                kind=_kind_for(base, config.include_folders),
+                kind="" if code else _kind_for(base, config),
                 code=code,
                 # A root that is itself one project folder.
                 project_dir=root if code else "",

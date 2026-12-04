@@ -94,7 +94,7 @@ const IndexerPanel = ({ children }) => {
 
       <section className="indexer-panel__block indexer-panel__rules">
         <label>
-          <span className="section-label">Only inside folders named</span>
+          <span className="section-label">Only inside folders whose name contains</span>
           <input
             key={config.includeFolders.join(",")}
             defaultValue={config.includeFolders.join(", ")}
@@ -103,7 +103,7 @@ const IndexerPanel = ({ children }) => {
           />
         </label>
         <label>
-          <span className="section-label">Skip folders named</span>
+          <span className="section-label">Skip folders named (* = any text)</span>
           <input
             key={config.excludeFolders.join(",")}
             defaultValue={config.excludeFolders.join(", ")}

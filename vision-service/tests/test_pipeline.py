@@ -194,3 +194,25 @@ def test_describe_once_per_group(local_cache, library_dir, source_tree):
     assert groups < distinct            # the ARC029 preview + final form one group
     assert sum(calls) == groups         # Qwen ran once per group
     assert described == distinct        # and every version got the description
+
+
+def test_status_reads_while_indexer_holds_write_lock(local_cache, library_dir, source_tree):
+    """Status/search connections must not need the write lock the indexer holds."""
+    from pe_vision.app import Service
+
+    library = open_library(library_dir)
+    store.open_work_db(library).close()
+    writer = db.connect(library.work_db)
+    writer.execute("BEGIN IMMEDIATE")
+    writer.execute("INSERT INTO meta(key, value) VALUES ('busy', '1')")
+    try:
+        service = Service()
+        service.library = library
+        started = time.time()
+        conn = service.conn()
+        assert conn.execute("SELECT COUNT(*) FROM images").fetchone()[0] == 0
+        conn.close()
+        assert time.time() - started < 2
+    finally:
+        writer.rollback()
+        writer.close()

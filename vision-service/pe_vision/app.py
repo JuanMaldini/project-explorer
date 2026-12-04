@@ -108,10 +108,11 @@ class Service:
         return self.library
 
     def conn(self):
+        """A connection for reads and small writes. The schema is created once, when the
+        library is opened (store.open_work_db), never here: doing it on every request made
+        status calls wait on the indexer's write lock and fail while it ran."""
         library = self.require()
-        conn = db.connect(library.work_db)
-        db.init(conn)
-        return conn
+        return db.connect(library.work_db)
 
 
 def create_app(token: str) -> FastAPI:
@@ -145,7 +146,13 @@ def create_app(token: str) -> FastAPI:
     @app.post("/library/open")
     def library_open(body: dict):
         if service.indexer.state.running:
-            raise HTTPException(409, "Indexing is running")
+            # Asking again for the library being indexed is fine: just report its status.
+            current = service.library
+            if current is not None and os.path.normcase(os.path.abspath(body.get("path", ""))) == os.path.normcase(
+                str(current.root)
+            ):
+                return status_payload()
+            raise HTTPException(409, "Indexing is running: stop it before switching libraries")
         library = open_library(body["path"])
         conn = store.open_work_db(library)  # pulls a newer published snapshot if any
         conn.close()

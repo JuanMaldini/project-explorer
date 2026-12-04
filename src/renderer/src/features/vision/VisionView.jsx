@@ -57,7 +57,13 @@ const VisionView = ({ hidden, viewSwitch, library }) => {
       const log = await api()
         .getServiceLog()
         .catch(() => []);
-      setService({ phase: "error", status: null, error: cleanError(err), log });
+      // Once the service is up, a failed refresh is shown as a message and the
+      // last known status stays on screen (the indexer keeps running behind it).
+      setService((current) =>
+        current.phase === "ready" && current.status
+          ? { ...current, error: cleanError(err) }
+          : { phase: "error", status: null, error: cleanError(err), log },
+      );
       return null;
     }
   }, []);

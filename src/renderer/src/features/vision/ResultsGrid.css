@@ -45,13 +45,6 @@
   min-width: 0;
 }
 
-.result-card__code {
-  flex: none;
-  font-weight: 600;
-  font-size: 12px;
-  color: var(--brand-bright);
-}
-
 .result-card__name {
   min-width: 0;
   overflow: hidden;

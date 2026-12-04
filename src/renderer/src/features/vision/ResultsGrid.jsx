@@ -21,7 +21,6 @@ const ResultsGrid = ({ results, thumbOf, onOpen, hasMore, onLoadMore, loading })
             onError={handleImageError}
           />
           <span className="result-card__meta">
-            <span className="result-card__code">{item.projectCode || "—"}</span>
             <span className="result-card__name">{item.name}</span>
           </span>
           {item.groupSize > 1 ? (

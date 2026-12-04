@@ -135,27 +135,31 @@
   cursor: pointer;
 }
 
+.inspector__files {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
 .inspector__file {
-  display: flex !important;
-  align-items: center;
-  gap: 6px !important;
-  flex-wrap: nowrap !important;
-  font-size: 12px;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 13px;
 }
 
 .inspector__file.is-missing {
   opacity: 0.5;
 }
 
-.inspector__path {
+/* The whole file name, wrapped (never cut); the full path is in the tooltip. */
+.inspector__filename {
   flex: 1;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  direction: rtl;
-  text-align: left;
-  color: var(--text-muted);
+  color: var(--text);
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
 }
 
 .inspector__file button {

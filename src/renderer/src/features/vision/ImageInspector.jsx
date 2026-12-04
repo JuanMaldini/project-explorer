@@ -82,6 +82,28 @@ const ImageInspector = ({ item, toImage, thumbOf, search, onClose, onOpen, onSim
 
           {detail ? (
             <>
+              {/* Where the image lives, first: full file name and "Show" to open its folder. */}
+              <div className="inspector__files">
+                {detail.files.map((file) => (
+                  <div key={file.path} className={`inspector__file ${file.missing ? "is-missing" : ""}`}>
+                    <span className="inspector__filename" title={file.path}>
+                      {file.path.split(/[\\/]/).pop()}
+                    </span>
+                    {file.seq_frames ? (
+                      <span
+                        className="inspector__kind"
+                        title={`Frame ${file.seq_index} of the sequence ${file.seq_name}`}
+                      >
+                        {file.seq_frames.toLocaleString()} frames
+                      </span>
+                    ) : null}
+                    <button type="button" className="btn" onClick={() => api().showInFolder(file.path)}>
+                      Show
+                    </button>
+                  </div>
+                ))}
+              </div>
+
               <div className="inspector__facts">
                 <strong>{mainFile?.project_code || "No project code"}</strong>
                 <span>
@@ -132,33 +154,6 @@ const ImageInspector = ({ item, toImage, thumbOf, search, onClose, onOpen, onSim
                   </div>
                 </div>
               ) : null}
-
-              <div className="inspector__tags">
-                <span className="section-label">Files ({detail.files.length})</span>
-                {detail.files.map((file) => (
-                  <div key={file.path} className={`inspector__file ${file.missing ? "is-missing" : ""}`}>
-                    <span className={`inspector__kind inspector__kind--${file.kind}`}>{file.kind}</span>
-                    {file.seq_frames ? (
-                      <span
-                        className="inspector__kind"
-                        title={`Frame ${file.seq_index} of the sequence ${file.seq_name}`}
-                      >
-                        {file.seq_frames.toLocaleString()} frames
-                      </span>
-                    ) : null}
-                    <span className="inspector__path" title={file.path}>
-                      {/* LRM keeps the trailing backslashes in place inside the rtl ellipsis trick. */}
-                      {`\u200E${file.path}\u200E`}
-                    </span>
-                    <button type="button" onClick={() => api().showInFolder(file.path)}>
-                      Show
-                    </button>
-                    <button type="button" onClick={() => window.electronAPI?.copyText?.(file.path)}>
-                      Copy
-                    </button>
-                  </div>
-                ))}
-              </div>
 
               {detail.group.length ? (
                 <div className="inspector__tags">

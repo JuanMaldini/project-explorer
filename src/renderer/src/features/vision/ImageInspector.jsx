@@ -88,7 +88,7 @@ const ImageInspector = ({ item, toImage, thumbOf, search, onClose, onOpen, onSim
             >
               Open in folder
             </button>
-            <button type="button" className="btn btn--primary" onClick={() => onSimilar(item)}>
+            <button type="button" className="btn" onClick={() => onSimilar(item)}>
               Find similar
             </button>
           </div>

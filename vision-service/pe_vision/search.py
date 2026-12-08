@@ -216,19 +216,14 @@ def rank(
         add_ranking(_fts_ranks(conn, text), 0.8)
 
     if vector is None and not text:
-        # Facets only: newest first.
-        if allowed is None:
-            rows = conn.execute(
-                "SELECT hash, MAX(mtime) AS m FROM images WHERE hash IS NOT NULL AND missing = 0"
-                " GROUP BY hash ORDER BY m DESC LIMIT ?",
-                (MAX_RANKED,),
-            ).fetchall()
-        else:
-            rows = conn.execute(
-                "SELECT hash, MAX(mtime) AS m FROM images WHERE hash IS NOT NULL AND missing = 0"
-                " GROUP BY hash ORDER BY m DESC"
-            ).fetchall()
-            rows = [r for r in rows if r["hash"] in allowed][:MAX_RANKED]
+        # Facets only (browsing): every match, newest first, so the total is the real
+        # count. MAX_RANKED only caps relevance-ranked queries, where the tail is noise.
+        rows = conn.execute(
+            "SELECT hash, MAX(mtime) AS m FROM images WHERE hash IS NOT NULL AND missing = 0"
+            " GROUP BY hash ORDER BY m DESC"
+        ).fetchall()
+        if allowed is not None:
+            rows = [r for r in rows if r["hash"] in allowed]
         total = len(rows) or 1
         return [(r["hash"], 1.0 - i / total) for i, r in enumerate(rows) if r["hash"] not in exclude]
 

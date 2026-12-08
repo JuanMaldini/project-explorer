@@ -31,8 +31,10 @@ $requirements = Join-Path $ServiceDir 'runtime\requirements-search.txt'
 New-Item -ItemType Directory -Force -Path $runtime | Out-Null
 "=== $(Get-Date -Format s) setup from $ServiceDir" | Out-File -FilePath $logFile -Encoding utf8
 
+# Straight to stdout (the installer reads it), never to the pipeline: Write-Output
+# inside a function would become part of that function's return value.
 function Log([string]$text) {
-  Write-Output $text
+  [Console]::Out.WriteLine($text)
   Add-Content -Path $logFile -Value $text -Encoding utf8
 }
 
@@ -41,7 +43,11 @@ function Invoke-Logged([string]$exe, [string[]]$argList) {
   $previous = $ErrorActionPreference
   $ErrorActionPreference = 'Continue'
   try {
-    & $exe @argList 2>&1 | ForEach-Object { if ("$_".Trim()) { Log "  $_" } }
+    & $exe @argList 2>&1 | ForEach-Object {
+      # stderr lines arrive as ErrorRecords; an empty one prints as its type name.
+      $line = if ($_ -is [System.Management.Automation.ErrorRecord]) { $_.Exception.Message } else { "$_" }
+      if ($line -and $line.Trim()) { Log "  $line" }
+    }
     $code = $LASTEXITCODE
   } finally {
     $ErrorActionPreference = $previous
@@ -81,6 +87,7 @@ try {
   $env:UV_NO_PROGRESS = '1'
 
   $torch = Get-TorchBackend
+  if ($torch -notin @('cpu', 'cu130')) { throw "Unexpected torch backend: $torch" }
   $hash = (Get-FileHash -Algorithm SHA256 -Path $requirements).Hash
   $state = $null
   if (Test-Path $marker) {

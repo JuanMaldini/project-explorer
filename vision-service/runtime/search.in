@@ -1,0 +1,15 @@
+# Search-only dependencies for the team build (no indexing models: no Florence/Qwen extras).
+# Regenerate requirements-search.txt with: npm run vision:requirements
+fastapi
+uvicorn
+numpy
+scipy
+pillow
+tifffile
+imagecodecs
+torch==2.13.0
+transformers
+sentencepiece
+protobuf
+huggingface-hub
+safetensors

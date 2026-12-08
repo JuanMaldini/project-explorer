@@ -1,6 +1,6 @@
 {
   "name": "project-explorer",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Project Explorer Application",
   "author": "Project Explorer",
   "private": true,
@@ -17,11 +17,13 @@
     "preview": "electron-vite preview",
     "start": "npm run dev",
     "dist": "npm run dist:win",
-    "dist:win": "npm run build && cross-env CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --win nsis",
-    "dist:win:dir": "npm run build && cross-env CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --win dir",
+    "dist:win": "npm run build && npm run vision:runtime && cross-env CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --win nsis",
+    "dist:win:dir": "npm run build && npm run vision:runtime && cross-env CSC_IDENTITY_AUTO_DISCOVERY=false electron-builder --win dir",
     "test": "node --test src/shared/*.test.mjs",
     "migrate:library": "node scripts/migrate-library.mjs",
     "vision:setup": "cd vision-service && uv sync",
+    "vision:runtime": "node scripts/prepare-vision-runtime.mjs --requirements",
+    "vision:requirements": "node scripts/prepare-vision-runtime.mjs --requirements",
     "test:vision": "cd vision-service && uv run pytest -q"
   },
   "devDependencies": {
@@ -57,6 +59,11 @@
       "signAndEditExecutable": false
     },
     "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": false,
+      "include": "electron/assets/installer.nsh",
+      "deleteAppDataOnUninstall": false,
       "installerIcon": "electron/assets/icon.ico",
       "uninstallerIcon": "electron/assets/icon.ico",
       "installerHeaderIcon": "electron/assets/icon.ico"
@@ -65,6 +72,16 @@
       {
         "from": "resources",
         "to": "."
+      },
+      {
+        "from": "vision-service",
+        "to": "vision-service",
+        "filter": [
+          "pe_vision/**/*.py",
+          "runtime/setup.ps1",
+          "runtime/requirements-search.txt",
+          "runtime/uv.exe"
+        ]
       }
     ],
     "asar": true

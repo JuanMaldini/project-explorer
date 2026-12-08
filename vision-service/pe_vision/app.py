@@ -306,11 +306,16 @@ def create_app(token: str) -> FastAPI:
         image.thumbnail((1536, 1536))
         siglip = service.models.siglip()
         vec = siglip.embed_images([image])[0]
-        # Object detection on the query image only with a GPU: on a CPU Florence
-        # would add 5-10 s; space/style/colour tags still come from SigLIP.
+        # Object detection on the query image only on the indexing PC with a GPU: on a
+        # CPU Florence would add 5-10 s, and the team build installs only SigLIP.
+        # Space/style/colour tags still come from SigLIP.
         import torch
 
-        detect = bool(body.get("detect", True)) and torch.cuda.is_available()
+        detect = (
+            bool(body.get("detect", True))
+            and torch.cuda.is_available()
+            and os.environ.get("PE_VISION_ALLOW_INDEX", "1") == "1"
+        )
         tags = auto_tags(vec, image, detect=detect)
         payload = run_search(body, image_vec=vec)
         payload["queryTags"] = tags

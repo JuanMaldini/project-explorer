@@ -5,6 +5,8 @@ import path from "node:path";
 
 import { app } from "electron";
 
+import { visionLocalRoot } from "./state.js";
+
 /**
  * The Python vision service (vision-service/), started on first use and
  * stopped with the app.
@@ -28,13 +30,21 @@ const serviceDir = () =>
     ? path.join(process.resourcesPath, "vision-service")
     : path.join(app.getAppPath(), "vision-service");
 
-/** PE_VISION_PYTHON overrides the interpreter; otherwise the uv venv inside vision-service/. */
+/**
+ * PE_VISION_PYTHON overrides the interpreter. The installed app uses the venv the
+ * installer set up in this PC's cache (runtime/venv, kept across updates); the dev
+ * build uses the uv venv inside vision-service/.
+ */
 const pythonPath = () => {
   if (process.env.PE_VISION_PYTHON) return process.env.PE_VISION_PYTHON;
-  const venv = path.join(serviceDir(), ".venv", "Scripts", "python.exe");
+  const venv = app.isPackaged
+    ? path.join(visionLocalRoot(), "runtime", "venv", "Scripts", "python.exe")
+    : path.join(serviceDir(), ".venv", "Scripts", "python.exe");
   if (fs.existsSync(venv)) return venv;
   throw new Error(
-    "The vision service is not installed. Run `uv sync` inside vision-service/ (see its README).",
+    app.isPackaged
+      ? "Vision search is not set up on this PC. Run the Project Explorer installer again (it needs internet)."
+      : "The vision service is not installed. Run `uv sync` inside vision-service/ (see its README).",
   );
 };
 
@@ -66,6 +76,8 @@ export const startService = () => {
         PYTHONIOENCODING: "utf-8",
         // The service refuses to index unless told it runs on the indexing PC (dev build).
         PE_VISION_ALLOW_INDEX: app.isPackaged ? "0" : "1",
+        // The installer already downloaded the model: never reach Hugging Face at start-up.
+        ...(app.isPackaged ? { HF_HUB_OFFLINE: "1" } : {}),
       },
       windowsHide: true,
       stdio: ["ignore", "pipe", "pipe"],

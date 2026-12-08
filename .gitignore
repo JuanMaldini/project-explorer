@@ -32,3 +32,4 @@ yarn-error.log*
 /vision-service/.venv
 __pycache__/
 .pytest_cache/
+/vision-service/runtime/uv.exe

@@ -5,7 +5,7 @@
  */
 
 import { collectLabels, foldText, labelKey, parseLabels } from "./labels.js";
-import { extractProjectCode } from "./library.js";
+import { extractFolderCode, extractProjectCode } from "./library.js";
 
 export { collectLabels, foldText, labelKey, parseLabels };
 
@@ -91,8 +91,15 @@ export const getCoverImage = (project) => getImages(project)[0] ?? "";
  * Always derived (title first, then folder, then images), never typed in.
  */
 export const getProjectCode = (project) => {
-  for (const text of [project?.title, project?.path, ...getImages(project)]) {
-    const code = extractProjectCode(text);
+  const titleCode = extractProjectCode(project?.title);
+  if (titleCode) return titleCode;
+
+  for (const folder of String(project?.path ?? "").split(/[\\/]+/)) {
+    const code = extractFolderCode(folder);
+    if (code) return code;
+  }
+  for (const image of getImages(project)) {
+    const code = extractProjectCode(image);
     if (code) return code;
   }
   return "";

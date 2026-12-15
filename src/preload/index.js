@@ -49,6 +49,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
       ipcRenderer.invoke("library-forget-recent", libraryPath),
     closeLibrary: () => ipcRenderer.invoke("library-close"),
     getScanConfig: () => ipcRenderer.invoke("library-get-scan-config"),
+    getNdaClients: () => ipcRenderer.invoke("library-get-nda-clients"),
     saveScanConfig: (config) => ipcRenderer.invoke("library-save-scan-config", config),
     pickScanRoot: () => ipcRenderer.invoke("library-pick-scan-root"),
 
@@ -66,7 +67,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
     searchByImageBytes: (bytes, query) =>
       ipcRenderer.invoke("vision-search-image-bytes", bytes, query),
     searchSimilar: (query) => ipcRenderer.invoke("vision-search-similar", query),
-    getFacets: () => ipcRenderer.invoke("vision-facets"),
+    getFacets: (query) => ipcRenderer.invoke("vision-facets", query),
     getImage: (hash) => ipcRenderer.invoke("vision-image", hash),
     showInFolder: (targetPath) => ipcRenderer.invoke("vision-show-in-folder", targetPath),
     /** Real path of a dropped file (empty for images dragged from a browser). */

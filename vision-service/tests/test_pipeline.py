@@ -236,3 +236,127 @@ def test_ingest_and_analysis_run_in_batches(local_cache, library_dir, source_tre
     ingest = next(s for s in report["stages"] if s["stage"] == "ingest")
     assert ingest["done"] == 4 and ingest["batches"] == 2
     assert state.summary["result"] == "finished"
+
+
+def test_hidden_clients_leave_search_and_counts(local_cache, library_dir, source_tree, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from pe_vision import app as app_module
+
+    monkeypatch.setattr(app_module.Models, "zeroshot", lambda *_: None)
+    monkeypatch.setattr(app_module.Models, "florence", lambda *_: None)
+    run(Indexer(NoModels()), open_library(library_dir), ["scan", "ingest", "groups"])
+    # With embeddings, "find similar" also goes through the exclusion.
+    conn = db.connect(open_library(library_dir).work_db)
+    vec = (np.ones(8) / np.sqrt(8)).astype(np.float16).tobytes()
+    conn.execute("INSERT INTO embeddings(hash, model, vec) SELECT hash, 'x', ? FROM content", (vec,))
+    conn.commit()
+    anchor = conn.execute("SELECT hash FROM images WHERE path LIKE '%no-code.jpg'").fetchone()[0]
+    conn.close()
+
+    client = TestClient(app_module.create_app("t"), headers={"x-pe-token": "t"})
+    assert client.post("/library/open", json={"path": str(library_dir)}).status_code == 200
+
+    def codes(route="/search", **body):
+        payload = client.post(route, json={"collapse": False, **body}).json()
+        assert payload["total"] == len(payload["results"])
+        return sorted(r["projectCode"] for r in payload["results"])
+
+    for route, extra in (("/search", {}), ("/search/similar", {"hash": anchor})):
+        assert codes(route, **extra) == ["", "ARC029", "ARC029", "GLO004"]
+        assert codes(route, **extra, hideClients=["ARC"]) == ["", "GLO004"]
+        assert codes(route, **extra, hideClients=["arc", "GLO"]) == [""]
+
+    def count(**body):
+        payload = client.post("/facets", json=body).json()
+        return sum(payload["kinds"].values()), sorted(p["code"] for p in payload["projects"])
+
+    assert count() == (4, ["ARC029", "GLO004"])
+    assert count(hideClients=["ARC"]) == (2, ["GLO004"])
+    assert count() == (4, ["ARC029", "GLO004"])
+
+    arc = client.post("/search", json={"collapse": False}).json()["results"]
+    arc = next(r for r in arc if r["projectCode"] == "ARC029")
+    group = client.get(f"/image/{arc['hash']}").json()["group"]
+    assert [v["clients"] for v in group] == [["ARC"]] and "paths" not in group[0]
+
+
+def test_typing_a_project_shows_only_that_project(local_cache, library_dir, source_tree, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from pe_vision import app as app_module, projects
+
+    class Looks:
+        """Every text looks like every image: what the model does with a code."""
+
+        def embed_texts(self, texts):
+            return np.ones((len(texts), 8), dtype=np.float32) / np.sqrt(8)
+
+    monkeypatch.setattr(app_module.Models, "zeroshot", lambda *_: None)
+    monkeypatch.setattr(app_module.Models, "florence", lambda *_: None)
+    monkeypatch.setattr(app_module.Models, "siglip", lambda *_: Looks())
+    run(Indexer(NoModels()), open_library(library_dir), ["scan", "ingest", "groups"])
+    conn = db.connect(open_library(library_dir).work_db)
+    vec = (np.ones(8) / np.sqrt(8)).astype(np.float16).tobytes()
+    conn.execute("INSERT INTO embeddings(hash, model, vec) SELECT hash, 'x', ? FROM content", (vec,))
+    conn.execute("DELETE FROM fts")
+    conn.execute("INSERT INTO fts(hash, body) SELECT hash, 'sala ted ' || path FROM images WHERE path LIKE '%no-code.jpg'")
+    conn.commit()
+    conn.close()
+
+    client = TestClient(app_module.create_app("t"), headers={"x-pe-token": "t"})
+    client.post("/library/open", json={"path": str(library_dir)})
+
+    def search(text, **body):
+        payload = client.post("/search", json={"collapse": False, "text": text, **body}).json()
+        return [r["projectCode"] for r in payload["results"]], payload["match"]
+
+    for text in ("ARC029", "arc-029", "arc 029", "ARC029- Sala de Espera", "Sala de Espera", "sala esp",
+                 "arc", "ARC", "ARC029 red chair", "red chair arc029"):
+        codes, match = search(text)
+        assert codes == ["ARC029", "ARC029"] and match["codes"] == ["ARC029"], text
+    assert search("ted offices")[0] == ["GLO004"]
+
+    # A description, or asking for everything: the normal search.
+    for text, extra in (("red chair", {}), ("ARC029", {"everywhere": True})):
+        codes, match = search(text, **extra)
+        assert len(codes) == 4 and match is None
+    # A code nobody has brings no look-alikes; a hidden project says so.
+    assert search("XYZ999") == ([], {"kind": "unknown", "codes": ["XYZ999"], "only": True, "hidden": False})
+    codes, match = search("ARC029", hideClients=["ARC"])
+    assert codes == [] and match["hidden"]
+
+    # Everyday words: the project typed in full goes first, the rest follows.
+    monkeypatch.setattr(projects, "COMMON_WORDS", 0)
+    codes, match = search("sala de espera")
+    assert codes[:2] == ["ARC029", "ARC029"]
+
+
+def test_images_gone_from_disk_are_not_counted(local_cache, library_dir, source_tree):
+    from pe_vision.search import SearchIndex
+
+    library = open_library(library_dir)
+    run(Indexer(NoModels()), library, ["scan", "ingest"])
+    conn = db.connect(library.work_db)
+    index = SearchIndex()
+    assert index.hidden(conn, ()) == set()
+    gone = conn.execute("SELECT hash FROM images WHERE path LIKE '%no-code.jpg'").fetchone()[0]
+    conn.execute("UPDATE images SET missing = 1 WHERE hash = ?", (gone,))
+    index.invalidate()
+    assert index.hidden(conn, ()) == {gone}
+    conn.close()
+
+
+def test_rescan_refreshes_the_search_text_when_the_code_changes(local_cache, library_dir, source_tree):
+    library = open_library(library_dir)
+    indexer = Indexer(NoModels())
+    run(indexer, library, ["scan", "ingest"])
+    conn = db.connect(library.work_db)
+    before = conn.execute("SELECT hash FROM images WHERE project_code = 'GLO004'").fetchone()[0]
+    conn.execute("UPDATE images SET project_code = 'OLD001' WHERE project_code = 'GLO004'")
+    conn.commit()
+
+    state = run(indexer, library, ["scan"])
+    assert state.summary["scan"]["recoded"] == 1 and state.summary["scan"]["newOrChanged"] == 0
+    assert [r[0] for r in conn.execute("SELECT hash FROM fts WHERE fts MATCH 'GLO004'")] == [before]
+    conn.close()

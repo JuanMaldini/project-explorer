@@ -64,6 +64,22 @@
   cursor: pointer;
 }
 
+.vision__everywhere {
+  appearance: none;
+  margin-left: 10px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.vision__everywhere:hover {
+  color: var(--text);
+}
+
 .vision__muted {
   color: var(--text-faint);
 }

@@ -400,9 +400,10 @@ class Indexer:
             self.lock.beat()
 
         seen = changed = 0
+        recoded: set[str] = set()  # same file, new project code: its search text is out of date
         for found in scan(library.scan, cancel=self._cancel, progress=progress, errors_out=errors):
             seen += 1
-            row = conn.execute("SELECT id, size, mtime FROM images WHERE path = ?", (found.path,)).fetchone()
+            row = conn.execute("SELECT id, size, mtime, hash, project_code FROM images WHERE path = ?", (found.path,)).fetchone()
             if row is None:
                 conn.execute(
                     """INSERT INTO images(path, root, size, mtime, project_code, project_dir, kind, scan_id,
@@ -425,6 +426,8 @@ class Indexer:
                      modified, modified, row["id"]),
                 )
                 changed += int(modified)
+                if row["hash"] and not modified and row["project_code"] != found.project_code:
+                    recoded.add(row["hash"])
             if seen % 500 == 0:
                 conn.commit()
         if self._cancel.is_set():
@@ -439,9 +442,10 @@ class Indexer:
         db.set_meta(conn, "scan_id", scan_id)
         db.set_meta(conn, "scanned_at", time.time())
         conn.commit()
+        self._rebuild_fts(conn, taxonomy, list(recoded))
         for message in errors:
             self._error(message)
-        self.state.summary["scan"] = {"seen": seen, "newOrChanged": changed, "folders": self.state.done}
+        self.state.summary["scan"] = {"seen": seen, "newOrChanged": changed, "recoded": len(recoded), "folders": self.state.done}
 
     # -------------------------------------------------------------- ingest
 

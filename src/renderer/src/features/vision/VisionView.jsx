@@ -21,12 +21,19 @@ const api = () => window.electronAPI?.vision;
 /** Indexing exists only in dev builds on the indexing PC; the installed app only searches. */
 const canIndex = () => api()?.canIndex === true;
 
+/** What the typed text was recognised as: "project FMG002", "3 projects", "client FMG". */
+const matchName = ({ kind, codes }) => {
+  if (kind === "client") return `client ${codes[0].slice(0, -3)}`;
+  if (codes.length === 1) return `project ${codes[0]}`;
+  return codes.length ? `${codes.length} projects` : "this project";
+};
+
 /**
  * The vision section: search renders across every indexed project by text,
  * by image and by facets. Everything shown comes from the library; project
  * folders are only read (by the indexer, or when opening an original).
  */
-const VisionView = ({ hidden, viewSwitch, library }) => {
+const VisionView = ({ hidden, viewSwitch, library, nda }) => {
   const [service, setService] = useState({ phase: "starting", status: null, error: "" });
   const [facets, setFacets] = useState(null);
   const [inspected, setInspected] = useState(null);
@@ -34,7 +41,7 @@ const VisionView = ({ hidden, viewSwitch, library }) => {
   const wasRunning = useRef(false);
 
   const ready = service.phase === "ready";
-  const search = useVisionSearch({ enabled: ready });
+  const search = useVisionSearch({ enabled: ready, hideClients: nda.hideClients });
   const libraryPath = library.library.path;
 
   const thumbOf = useCallback(
@@ -43,12 +50,14 @@ const VisionView = ({ hidden, viewSwitch, library }) => {
   );
   const toImage = useCallback((value, kind = "full") => toImageSrc(value, kind), []);
 
+  const facetsRequest = useRef(0);
   const loadFacets = useCallback(() => {
+    const id = ++facetsRequest.current;
     api()
-      ?.getFacets()
-      .then(setFacets)
+      ?.getFacets({ hideClients: nda.hideClients })
+      .then((next) => id === facetsRequest.current && setFacets(next))
       .catch(() => {});
-  }, []);
+  }, [nda.hideClients]);
 
   const refreshStatus = useCallback(async () => {
     try {
@@ -74,11 +83,14 @@ const VisionView = ({ hidden, viewSwitch, library }) => {
   useEffect(() => {
     if (hidden || service.phase !== "starting") return;
     refreshStatus().then((status) => {
-      if (!status) return;
-      loadFacets();
-      if (!status.counts.images && canIndex()) setShowIndexer(true);
+      if (status && !status.counts.images && canIndex()) setShowIndexer(true);
     });
-  }, [hidden, service.phase, refreshStatus, loadFacets]);
+  }, [hidden, service.phase, refreshStatus]);
+
+  // Counts for the filters: once the service is up, and again when NDA is switched.
+  useEffect(() => {
+    if (ready) loadFacets();
+  }, [ready, loadFacets]);
 
   // Library switched from the header: start over.
   useEffect(() => {
@@ -163,7 +175,7 @@ const VisionView = ({ hidden, viewSwitch, library }) => {
     const counts = service.status?.counts;
     return (
       <div className="vision__body">
-        <FacetsPanel facets={facets} search={search} />
+        <FacetsPanel facets={facets} search={search} nda={nda} />
 
         <main className="vision__results">
           <div className="vision__summary">
@@ -171,6 +183,14 @@ const VisionView = ({ hidden, viewSwitch, library }) => {
               {search.loading && !search.results.length
                 ? "Searching…"
                 : `${search.total.toLocaleString()} ${search.collapse ? "renders" : "images"}`}
+              {search.match?.only && search.results.length ? (
+                <>
+                  {` in ${matchName(search.match)}`}
+                  <button type="button" className="vision__everywhere" onClick={search.searchEverywhere}>
+                    Search all renders
+                  </button>
+                </>
+              ) : null}
             </span>
             <label className="vision__collapse" title="Show one card per render instead of every preview/final/version">
               <input
@@ -215,6 +235,13 @@ const VisionView = ({ hidden, viewSwitch, library }) => {
                 message="The renders appear here once the indexing PC publishes them to this library."
               />
             )
+          ) : search.match?.hidden && !search.results.length && !search.loading ? (
+            <EmptyState
+              title={`Hidden by NDA: ${matchName(search.match)}`}
+              message="Untick NDA, below Colors, to see these renders."
+              actionLabel="Search all renders"
+              onAction={search.searchEverywhere}
+            />
           ) : !search.results.length && !search.loading ? (
             <EmptyState
               title="No renders match"
@@ -229,6 +256,7 @@ const VisionView = ({ hidden, viewSwitch, library }) => {
               onOpen={setInspected}
               hasMore={search.hasMore}
               onLoadMore={search.loadMore}
+              autoLoad={!search.error}
               loading={search.loading}
             />
           )}
@@ -301,7 +329,7 @@ const VisionView = ({ hidden, viewSwitch, library }) => {
           item={inspected}
           toImage={toImage}
           thumbOf={thumbOf}
-          search={search}
+          hideClients={nda.hideClients}
           onClose={() => setInspected(null)}
           onOpen={setInspected}
           onSimilar={findSimilar}

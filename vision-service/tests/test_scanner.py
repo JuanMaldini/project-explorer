@@ -1,7 +1,7 @@
 import os
 from pathlib import Path
 
-from pe_vision.library import ScanConfig, extract_code
+from pe_vision.library import ScanConfig, extract_code, folder_code, path_clients
 from pe_vision.scanner import scan
 
 
@@ -149,3 +149,116 @@ def test_render_pass_files_are_skipped(tmp_path):
         ScanConfig.from_json({"roots": [str(tmp_path / "jobs")]}), excluded_out=skipped))
     assert kept == ["MOH011 - Room 1.tif", "MOH011 - Room 2 Op.1.tif"]
     assert len(skipped) == 4
+
+
+def test_folder_code():
+    # The same table is checked in src/shared/nda.test.mjs.
+    for name, code in {
+        "ARC029- Sala de Espera": "ARC029",
+        "FCi011-First Data": "FCI011",
+        "FCi-015-Vivex": "FCI015",
+        "FCI018 - Google cafe": "FCI018",
+        "Final-FCi011-First Data": "FCI011",
+        "Preview - MOH010": "MOH010",
+        "MOH06-Condo common area": "MOH006",
+        "AOS12-UWG Ingram Library": "AOS012",
+        "GDOT003-CMU": "GDOT003",
+        "AI003-Shore Capital": "AI003",
+        "SEAL-002-R1-Targus": "SEAL002",
+        "12D004-Grambling ANIMATION": "12D004",
+        "BIP002 ex BEA002-Emperors College": "BIP002",
+        "MANUAL01": "",
+        "WINDOW 001": "",
+        "Cam01": "",
+        "CAM 01": "",
+        "XMAS2026 - Video Navidad": "",
+        "OTSUKA-Cafe": "",
+        "permanent links 2": "",
+        "00Renders Chetos": "",
+    }.items():
+        assert folder_code(name) == code, name
+
+
+def test_the_folder_decides_the_client():
+    assert path_clients("\\\\server\\Jobs3\\MFD002-Close-ups\\Preview\\x.jpg") == {"MFD"}
+    assert path_clients("\\\\server\\Jobs3\\permanent links 2\\FCI\\Final-FCi011-First Data\\a.jpg") == {"FCI"}
+    assert path_clients("J:\\TEC025-Env\\Preview\\SPT002-View.jpg") == {"TEC", "SPT"}
+    assert path_clients("J:\\LOT004-Seals\\Final\\man001.png") == {"LOT"}
+
+
+def touch(root, *names):
+    for name in names:
+        target = root / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(b"x")
+
+
+def test_project_folder_code_wins_over_the_file_name(tmp_path):
+    touch(tmp_path, "MOH007-Amazon 2/Preview/MOH003-View 1.jpg", "LOT004-Seals/LOT003-Slider/final/a.jpg",
+          "Loose/Preview/CCN150-View.jpg")
+    found = {Path(f.path).name: f.project_code for f in scan(config_for(tmp_path))}
+    assert found == {"MOH003-View 1.jpg": "MOH007", "a.jpg": "LOT004", "CCN150-View.jpg": "CCN150"}
+
+
+def test_delivery_folders_named_final_count_as_final(tmp_path):
+    touch(tmp_path, "permanent links/FCI/Final-FCi011-First Data/lobby.jpg", "XYZ001 Animation/lobby.jpg")
+    found = list(scan(config_for(tmp_path)))
+    assert [(Path(f.path).parent.name, f.kind, f.project_code) for f in found] == [
+        ("Final-FCi011-First Data", "final", "FCI011")
+    ]
+
+
+def test_images_loose_in_the_project_folder(tmp_path):
+    touch(
+        tmp_path,
+        "OFW016-Guardian/OFW016-Guardian-view1.jpg",
+        "OFW016-Guardian/PREVIEW - OFW016-Guardian.jpg",
+        "OFW016-Guardian/OFW016-mask.jpg",  # render pass
+        "OFW016-Guardian/cc.jpg",
+        "OFW016-Guardian/WhatsApp Image 2026-04-24.jpeg",
+        "OFW016-Guardian/OFW015-other project.jpg",
+        "OFW016-Guardian/Base/OFW016-reference.jpg",  # not directly in the project folder
+        "Misc/OFW016-view.jpg",
+        "FCi013-Google/FCi013-Google-1.jpg",
+    )
+    found = {Path(f.path).name: f.kind for f in scan(config_for(tmp_path))}
+    assert found == {
+        "OFW016-Guardian-view1.jpg": "final",
+        "PREVIEW - OFW016-Guardian.jpg": "preview",
+        "FCi013-Google-1.jpg": "final",
+    }
+
+
+def test_texture_and_render_element_folders_are_left_out(tmp_path):
+    touch(tmp_path, *(f"ABC001-Job/Renders/{folder}/a.jpg" for folder in [
+        "Mapas Librerias", "00_MAPAS", "00_mapas personas", "map", "Elements", "cam1_elements",
+        "MAPA MAYO", "DEM007-Elementary Classroom", "Maple",
+    ]))
+    found = {Path(f.path).parent.name for f in scan(ScanConfig.from_json({"roots": [str(tmp_path)]}))}
+    assert found == {"MAPA MAYO", "DEM007-Elementary Classroom", "Maple"}
+
+
+def test_masks_storyboard_pages_and_light_passes_are_left_out(tmp_path):
+    touch(tmp_path, *(f"ABC001-Job/Renders/{name}.jpg" for name in [
+        "mascara0075", "Máscara de alfombra", "floor_MASK", "page_01", "1_Environment - Map #21", "Lobby_env shadows",
+        "ABC001-Webpage-Museum", "ABC001-Cover Page", "ABC001-Env 1", "ABC001 Environmental Rendering",
+    ]), *(f"ABC001-Job/Renders/{folder}/b.jpg" for folder in [
+        "mask", "#Materials", "1. MATERIAL", "Materiali", "materiales_v02",
+    ]))
+    found = {Path(f.path).relative_to(tmp_path / "ABC001-Job/Renders").with_suffix("").as_posix()
+             for f in scan(ScanConfig.from_json({"roots": [str(tmp_path)]}))}
+    assert found == {"ABC001-Webpage-Museum", "ABC001-Cover Page", "ABC001-Env 1", "ABC001 Environmental Rendering",
+                     "Materiali/b", "materiales_v02/b"}
+
+
+def test_loose_shadows_ao_passes_and_finish_samples_are_left_out(tmp_path):
+    touch(tmp_path, *(f"ABC001-Job/Renders/{name}.jpg" for name in [
+        "shadow01", "Shadows_04", "sombra 2", "Batch1- Env 42 _shadows", "Batch1- Env 43 _shadows ", "Room 2_AO_Coarse", "Room 2_AO_Fine", "Lobby-AO",
+        "Sleeper-Closed SHADOW", "Chair-01_No Shadow", "AO- ABC001-Op 2 - View 1", "ABC001-Cacao",
+    ]), *(f"ABC001-Job/Renders/{folder}/b.jpg" for folder in [
+        "Finishes", "FINISH IMAGES", "Swatches", "Final-Finish America Desk", "ABC001-swatch",
+    ]))
+    found = {Path(f.path).relative_to(tmp_path / "ABC001-Job/Renders").with_suffix("").as_posix()
+             for f in scan(ScanConfig.from_json({"roots": [str(tmp_path)]}))}
+    assert found == {"Sleeper-Closed SHADOW", "Chair-01_No Shadow", "AO- ABC001-Op 2 - View 1", "ABC001-Cacao",
+                     "Final-Finish America Desk/b", "ABC001-swatch/b"}

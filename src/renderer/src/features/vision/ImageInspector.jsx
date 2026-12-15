@@ -33,7 +33,7 @@ const GROUP_LABELS = {
  * One render in detail: large preview with detected objects, tags (click to
  * filter), palette, caption, where the file lives, and its other versions.
  */
-const ImageInspector = ({ item, toImage, thumbOf, search, onClose, onOpen, onSimilar }) => {
+const ImageInspector = ({ item, toImage, thumbOf, hideClients, onClose, onOpen, onSimilar }) => {
   const [detail, setDetail] = useState(null);
   const [error, setError] = useState("");
 
@@ -54,6 +54,10 @@ const ImageInspector = ({ item, toImage, thumbOf, search, onClose, onOpen, onSim
   // Cached images only, so it opens at once: this PC's 1536 px preview, else the
   // library thumbnail. The original is opened from its folder ("Show").
   const src = detail?.preview ? toImage(detail.preview, "lib") : thumbOf(item.hash);
+
+  const versions = (detail?.group ?? []).filter(
+    (version) => !version.clients.some((client) => hideClients.includes(client)),
+  );
 
   const tagsByGroup = {};
   for (const tag of detail?.tags ?? []) (tagsByGroup[tag.grp] ??= []).push(tag);
@@ -144,11 +148,11 @@ const ImageInspector = ({ item, toImage, thumbOf, search, onClose, onOpen, onSim
                 </div>
               ) : null}
 
-              {detail.group.length ? (
+              {versions.length ? (
                 <div className="inspector__tags">
-                  <span className="section-label">Other versions ({detail.group.length})</span>
+                  <span className="section-label">Other versions ({versions.length})</span>
                   <div className="inspector__versions">
-                    {detail.group.map((version) => (
+                    {versions.map((version) => (
                       <button
                         type="button"
                         key={version.hash}

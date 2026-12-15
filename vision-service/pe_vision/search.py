@@ -3,7 +3,8 @@
 Embeddings are loaded once into a (N x 1152) float16 matrix (on the GPU when
 there is one), so a similarity query over 100k renders is a single matrix
 product. Text queries also hit the FTS5 index (captions, tag labels, object
-names, file names); both rankings are fused with reciprocal-rank fusion.
+names, file names); both rankings are fused with reciprocal-rank fusion. A query that names a
+project or a client is answered from the folders instead (see projects.py).
 """
 
 from __future__ import annotations
@@ -17,6 +18,8 @@ import numpy as np
 import torch
 
 from .device import device as best_device
+from .library import path_clients
+from .projects import Match, ProjectFinder
 from .taxonomy import Taxonomy
 from .zeroshot import MULTI_MIN, SINGLE_MIN
 
@@ -68,10 +71,52 @@ class SearchIndex:
         self.position: dict[str, int] = {}
         self.matrix: torch.Tensor | None = None
         self.group_of: dict[str, int] = {}
+        self._clients_key = None
+        self._clients: dict[str, set[str]] = {}  # client code -> hashes
+        self._gone: set[str] = set()  # hashes with no copy left on disk
+        self._finder_key = None
+        self._finder: ProjectFinder | None = None
 
     def invalidate(self) -> None:
         with self.lock:
             self.version = None
+            self._clients_key = None
+            self._finder_key = None
+
+    def hidden(self, conn, clients) -> set[str]:
+        """Images to leave out: those with a copy in any folder of these clients, and
+        those with no copy left (deleted, or in a folder excluded since).
+
+        Comes from the paths, so it needs no analysis. For a client, copies that are
+        gone count too: the picture is still that client's.
+        """
+        key = self._images_key(conn)
+        with self.lock:
+            if self._clients_key != key:
+                by_client: dict[str, set[str]] = {}
+                seen: set[str] = set()
+                live: set[str] = set()
+                for row in conn.execute("SELECT hash, path, missing FROM images WHERE hash IS NOT NULL"):
+                    (seen if row["missing"] else live).add(row["hash"])
+                    for client in path_clients(row["path"]):
+                        by_client.setdefault(client, set()).add(row["hash"])
+                self._clients, self._gone, self._clients_key = by_client, seen - live, key
+            return self._gone.union(*(self._clients.get(client, ()) for client in clients))
+
+    @staticmethod
+    def _images_key(conn) -> tuple:
+        return tuple(
+            conn.execute("SELECT COUNT(hash), (SELECT value FROM meta WHERE key='scan_id') FROM images").fetchone()
+        )
+
+    def find_project(self, conn, text: str) -> Match | None:
+        """The project or client the text names, if any."""
+        key = self._images_key(conn)
+        with self.lock:
+            if self._finder_key != key:
+                self._finder, self._finder_key = ProjectFinder(conn), key
+            finder = self._finder
+        return finder.find(conn, text)
 
     def ensure(self, conn) -> None:
         stamp = conn.execute(
@@ -176,9 +221,12 @@ def rank(
     text: str = "",
     filters: Filters,
     exclude: set[str] | None = None,
+    only: set[str] | None = None,
 ) -> list[tuple[str, float]]:
-    """Returns [(hash, score)] best first."""
+    """Returns [(hash, score)] best first. `only` limits it to a project's images."""
     allowed = _allowed_hashes(conn, taxonomy, filters)
+    if only is not None:
+        allowed = only if allowed is None else allowed & only
     exclude = exclude or set()
     scores: dict[str, float] = {}
 
@@ -202,6 +250,9 @@ def rank(
                 if pos is not None:
                     mask[pos] = 0
             sims = sims + mask
+        if exclude:
+            # Before the cut below, or hidden images would use up the places of visible ones.
+            sims[[index.position[h] for h in exclude if h in index.position]] = -np.inf
         top = np.argsort(-sims)[: MAX_RANKED * 2]
         ordered = [index.hashes[i] for i in top if np.isfinite(sims[i])]
         if image_vec is not None:
@@ -214,7 +265,7 @@ def rank(
         else:
             add_ranking(ordered, 1.0)
     if text and image_vec is None:
-        add_ranking(_fts_ranks(conn, text), 0.8)
+        add_ranking(_fts_ranks(conn, text, MAX_RANKED + len(exclude)), 0.8)
 
     if vector is None and not text:
         # Facets only (browsing): every match, newest first, so the total is the real
@@ -231,8 +282,22 @@ def rank(
     return sorted(scores.items(), key=lambda item: -item[1])
 
 
-def describe(conn, ranked: list[tuple[str, float]], index: SearchIndex, collapse: bool, offset: int, limit: int):
+def hide_clients(raw) -> tuple[str, ...]:
+    """Client codes to leave out, as sent by the app ("NDA" checkbox)."""
+    return tuple(sorted({str(code).strip().upper() for code in raw or [] if str(code).strip()}))
+
+
+def describe(
+    conn,
+    ranked: list[tuple[str, float]],
+    index: SearchIndex,
+    collapse: bool,
+    offset: int,
+    limit: int,
+    exclude: set[str] | None = None,
+):
     """Turns ranked hashes into result cards, one per group when collapsing."""
+    exclude = exclude or set()
     seen_groups: dict[int, dict] = {}
     cards: list[dict] = []
     for content_hash, score in ranked:
@@ -261,13 +326,13 @@ def describe(conn, ranked: list[tuple[str, float]], index: SearchIndex, collapse
         key = (KIND_ORDER.get(row["kind"], 3), -row["mtime"])
         if current is None or key < current["_key"]:
             best[row["hash"]] = {**dict(row), "_key": key}
-    sizes = {
-        r["group_id"]: r["n"]
-        for r in conn.execute(
-            f"SELECT group_id, COUNT(*) AS n FROM content WHERE group_id IN ({','.join('?' * len(page))}) GROUP BY group_id",
-            [c["groupId"] for c in page],
-        )
-    }
+    sizes: dict[int, int] = {}
+    for r in conn.execute(
+        f"SELECT group_id, hash FROM content WHERE group_id IN ({','.join('?' * len(page))})",
+        [c["groupId"] for c in page],
+    ):
+        if r["hash"] not in exclude:
+            sizes[r["group_id"]] = sizes.get(r["group_id"], 0) + 1
     results = []
     for card in page:
         info = best.get(card["hash"])

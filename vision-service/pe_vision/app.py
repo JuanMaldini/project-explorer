@@ -14,11 +14,11 @@ from fastapi.responses import JSONResponse
 from . import db, store
 from .colors import Palette
 from .ingest import decode
-from .library import Library, models_dir, open_library
+from .library import Library, models_dir, open_library, path_clients
 from .servicelog import error_text, log_error
 from .pipeline import STAGES, Indexer
 from .safe_io import read_source_bytes
-from .search import Filters, SearchIndex, describe, present_sql, rank
+from .search import Filters, SearchIndex, describe, hide_clients, present_sql, rank
 from .taxonomy import Taxonomy
 
 os.environ.setdefault("HF_HOME", str(models_dir()))
@@ -101,7 +101,7 @@ class Service:
         self.index = SearchIndex()
         self.library: Library | None = None
         self.taxonomy: Taxonomy | None = None
-        self._facets_cache: tuple | None = None
+        self._facets_cache: dict = {}
 
     def require(self) -> Library:
         if self.library is None:
@@ -162,7 +162,7 @@ def create_app(token: str) -> FastAPI:
         service.library = library
         service.taxonomy = Taxonomy(library.taxonomy)
         service.index.invalidate()
-        service._facets_cache = None
+        service._facets_cache = {}
         # Load the models while the user looks at the page, not on the first query.
         threading.Thread(target=warm_up, name="warm-up", daemon=True).start()
         return status_payload()
@@ -180,7 +180,7 @@ def create_app(token: str) -> FastAPI:
         library = service.require()
         library.reload_config()
         service.taxonomy = Taxonomy(library.taxonomy)
-        service._facets_cache = None
+        service._facets_cache = {}
         if not service.indexer.state.running:
             store.open_work_db(library).close()
             service.index.invalidate()
@@ -259,24 +259,37 @@ def create_app(token: str) -> FastAPI:
 
     # --------------------------------------------------------------- search
 
-    def run_search(body: dict, *, image_vec=None, exclude=None):
+    def run_search(body: dict, *, image_vec=None):
         conn = service.conn()
         try:
             service.index.ensure(conn)
+            clients = hide_clients(body.get("hideClients"))
+            exclude = service.index.hidden(conn, clients)
             text = str(body.get("text") or "").strip()
-            text_vec = None
-            if text and image_vec is None and service.index.hashes:
-                text_vec = service.models.siglip().embed_texts([text])[0]
-            ranked = rank(
-                conn,
-                service.index,
-                service.taxonomy,
-                text_vec=text_vec,
-                image_vec=image_vec,
-                text=text,
-                filters=Filters.from_json(body.get("filters")),
-                exclude=exclude,
-            )
+            filters = Filters.from_json(body.get("filters"))
+            match = None
+            if text and image_vec is None and not body.get("everywhere"):
+                match = service.index.find_project(conn, text)
+
+            def ranking(text: str, only: set[str] | None = None, look: bool = True):
+                """`look`: also rank by what the images show, not only by their text."""
+                text_vec = None
+                if text and look and image_vec is None and service.index.hashes:
+                    text_vec = service.models.siglip().embed_texts([text])[0]
+                return rank(
+                    conn, service.index, service.taxonomy, text_vec=text_vec, image_vec=image_vec,
+                    text=text, filters=filters, exclude=exclude, only=only,
+                )
+
+            if match is None:
+                ranked = ranking(text)
+            elif match.kind == "unknown":
+                ranked = ranking(text, look=False)
+            else:
+                ranked = ranking(match.text, only=match.hashes)
+                if not match.only:
+                    first = {content_hash for content_hash, _ in ranked}
+                    ranked += [item for item in ranking(text) if item[0] not in first]
             total, results = describe(
                 conn,
                 ranked,
@@ -284,8 +297,19 @@ def create_app(token: str) -> FastAPI:
                 collapse=body.get("collapse", True),
                 offset=int(body.get("offset") or 0),
                 limit=min(int(body.get("limit") or 120), 500),
+                exclude=exclude,
             )
-            return {"total": total, "results": results}
+            payload = {"total": total, "results": results, "match": None}
+            if match:
+                hidden = bool(match.hashes) and match.hashes <= exclude
+                shown = [code for code in match.codes if code[:-3] not in clients]
+                payload["match"] = {
+                    "kind": match.kind,
+                    "codes": match.codes if hidden else shown,
+                    "only": match.only,
+                    "hidden": hidden,
+                }
+            return payload
         finally:
             conn.close()
 
@@ -368,6 +392,10 @@ def create_app(token: str) -> FastAPI:
 
     # ---------------------------------------------------------------- image
 
+    def clients_of(paths: str) -> set[str]:
+        # "|" cannot appear in a Windows path.
+        return set().union(*(path_clients(path) for path in paths.split("|")))
+
     @app.get("/image/{content_hash}")
     def image_detail(content_hash: str):
         library = service.require()
@@ -412,9 +440,9 @@ def create_app(token: str) -> FastAPI:
             group = []
             if content["group_id"]:
                 group = [
-                    dict(r)
+                    {**{k: r[k] for k in r.keys() if k != "paths"}, "clients": sorted(clients_of(r["paths"]))}
                     for r in conn.execute(
-                        """SELECT c.hash, MIN(i.path) AS path, MIN(i.kind) AS kind, c.width, c.height
+                        """SELECT c.hash, GROUP_CONCAT(i.path, '|') AS paths, MIN(i.path) AS path, MIN(i.kind) AS kind, c.width, c.height
                            FROM content c JOIN images i USING(hash)
                            WHERE c.group_id = ? AND c.hash <> ? GROUP BY c.hash""",
                         (content["group_id"], content_hash),
@@ -440,40 +468,50 @@ def create_app(token: str) -> FastAPI:
 
     # --------------------------------------------------------------- facets
 
-    @app.get("/facets")
-    def facets():
+    @app.post("/facets")
+    def facets(body: dict | None = None):
+        """Filters with their counts, leaving out the images of `hideClients`."""
         service.require()
+        hidden_clients = hide_clients((body or {}).get("hideClients"))
         taxonomy = service.taxonomy
         conn = service.conn()
         try:
-            stamp = conn.execute("SELECT MAX(done_at) FROM analysis").fetchone()[0]
-            key = (stamp, taxonomy.fingerprint)
-            if service._facets_cache and service._facets_cache[0] == key:
-                return service._facets_cache[1]
+            stamp = conn.execute(
+                "SELECT MAX(done_at), (SELECT value FROM meta WHERE key='scan_id') FROM analysis"
+            ).fetchone()
+            key = (*stamp, taxonomy.fingerprint, hidden_clients)
+            if key in service._facets_cache:
+                return service._facets_cache[key]
+            conn.execute("CREATE TEMP TABLE hidden (hash TEXT PRIMARY KEY)")
+            conn.executemany(
+                "INSERT INTO temp.hidden VALUES (?)",
+                [(h,) for h in service.index.hidden(conn, hidden_clients)],
+            )
+            visible = "hash NOT IN (SELECT hash FROM temp.hidden)"
             present = present_sql(taxonomy)
             tag_counts: dict[tuple[str, str], int] = {}
             for r in conn.execute(
-                f"SELECT t.grp, t.label, COUNT(DISTINCT t.hash) AS n FROM tags t WHERE {present} GROUP BY t.grp, t.label"
+                f"SELECT t.grp, t.label, COUNT(DISTINCT t.hash) AS n FROM tags t WHERE {present} AND t.{visible} GROUP BY t.grp, t.label"
             ):
                 tag_counts[(r["grp"], r["label"])] = r["n"]
             color_counts = {
                 r["name"]: r["n"]
                 for r in conn.execute(
-                    "SELECT name, COUNT(DISTINCT hash) AS n FROM colors WHERE ratio >= ? GROUP BY name", (0.08,)
+                    f"SELECT name, COUNT(DISTINCT hash) AS n FROM colors WHERE ratio >= ? AND {visible} GROUP BY name", (0.08,)
                 )
             }
             projects = [
                 dict(r)
                 for r in conn.execute(
-                    """SELECT project_code AS code, COUNT(DISTINCT hash) AS n FROM images
-                       WHERE project_code <> '' AND missing = 0 AND hash IS NOT NULL
+                    f"""SELECT project_code AS code, COUNT(DISTINCT hash) AS n FROM images
+                       WHERE project_code <> '' AND missing = 0 AND hash IS NOT NULL AND {visible}
                        GROUP BY project_code ORDER BY project_code"""
                 )
             ]
             kinds = {
                 r["kind"]: r["n"]
                 for r in conn.execute(
-                    "SELECT kind, COUNT(DISTINCT hash) AS n FROM images WHERE missing = 0 AND hash IS NOT NULL GROUP BY kind"
+                    f"SELECT kind, COUNT(DISTINCT hash) AS n FROM images WHERE missing = 0 AND hash IS NOT NULL AND {visible} GROUP BY kind"
                 )
             }
         finally:
@@ -485,7 +523,9 @@ def create_app(token: str) -> FastAPI:
         for color in public["colors"]:
             color["count"] = color_counts.get(color["id"], 0)
         payload = {**public, "projects": projects, "kinds": kinds}
-        service._facets_cache = (key, payload)
+        if len(service._facets_cache) >= 4:  # old stamps; only "all" and "NDA hidden" are in use
+            service._facets_cache.clear()
+        service._facets_cache[key] = payload
         return payload
 
     return app

@@ -13,10 +13,14 @@ const sameTag = (a, b) => a.group === b.group && a.label === b.label;
 /**
  * Search state for the vision section: text, an optional query image, and
  * facet filters. Any change re-runs the search (text is debounced); results
- * are paged with "load more".
+ * are paged with "load more". `hideClients` (the NDA checkbox) is not one of
+ * the filters: clearing them must not bring those projects back.
  */
-export const useVisionSearch = ({ enabled }) => {
-  const [text, setText] = useState("");
+export const useVisionSearch = ({ enabled, hideClients }) => {
+  const [text, setTextState] = useState("");
+  // The service answers a project or client name with only its renders, unless `everywhere`.
+  const [everywhere, setEverywhere] = useState(false);
+  const [match, setMatch] = useState(null); // { kind, codes, only, hidden } | null
   const [queryImage, setQueryImage] = useState(null); // { path } | { bytes, url, name } | { hash, url }
   const [queryTags, setQueryTags] = useState([]);
   const [filters, setFilters] = useState(EMPTY_FILTERS);
@@ -28,6 +32,11 @@ export const useVisionSearch = ({ enabled }) => {
   const [collapse, setCollapse] = useState(true);
   const requestId = useRef(0);
 
+  const setText = useCallback((next) => {
+    setEverywhere(false);
+    setTextState(next);
+  }, []);
+
   const run = useCallback(
     async (offset = 0) => {
       const bridge = api();
@@ -35,7 +44,7 @@ export const useVisionSearch = ({ enabled }) => {
       const id = ++requestId.current;
       setLoading(true);
       setError("");
-      const body = { text, filters, collapse, offset, limit: PAGE };
+      const body = { text, everywhere, filters, hideClients, collapse, offset, limit: PAGE };
       try {
         let payload;
         if (queryImage?.path) payload = await bridge.searchByImage({ ...body, path: queryImage.path });
@@ -45,6 +54,7 @@ export const useVisionSearch = ({ enabled }) => {
         if (id !== requestId.current) return;
         setResults((current) => (offset ? [...current, ...payload.results] : payload.results));
         setTotal(payload.total);
+        setMatch(payload.match ?? null);
         setMs(payload.ms ?? 0);
         if (!offset && payload.queryTags) setQueryTags(payload.queryTags);
       } catch (err) {
@@ -53,7 +63,7 @@ export const useVisionSearch = ({ enabled }) => {
         if (id === requestId.current) setLoading(false);
       }
     },
-    [enabled, text, filters, collapse, queryImage],
+    [enabled, text, everywhere, filters, hideClients, collapse, queryImage],
   );
 
   // Text waits for a pause in typing; everything else searches immediately.
@@ -119,6 +129,8 @@ export const useVisionSearch = ({ enabled }) => {
     },
     clearImage,
     queryTags,
+    match,
+    searchEverywhere: () => setEverywhere(true),
     filters,
     clearFilters: () => setFilters(EMPTY_FILTERS),
     /** Deselects every filter of one group ("color" for the colours). */

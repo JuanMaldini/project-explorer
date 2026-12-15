@@ -12,6 +12,7 @@ import {
 import {
   createLibrary,
   readLibrary,
+  readNdaClients,
   readScanConfig,
   writeScanConfig,
 } from "../vision/library.js";
@@ -139,6 +140,10 @@ export const registerVisionIpc = () => {
     readScanConfig(await activeLibraryPath()),
   );
 
+  ipcMain.handle("library-get-nda-clients", async () =>
+    readNdaClients(await activeLibraryPath()),
+  );
+
   ipcMain.handle(
     "library-save-scan-config",
     indexOnly(async (_event, config) => {
@@ -175,7 +180,7 @@ export const registerVisionIpc = () => {
   ipcMain.handle("vision-search", service("POST", "/search"));
   ipcMain.handle("vision-search-image", service("POST", "/search/image"));
   ipcMain.handle("vision-search-similar", service("POST", "/search/similar"));
-  ipcMain.handle("vision-facets", service("GET", "/facets"));
+  ipcMain.handle("vision-facets", service("POST", "/facets"));
 
   ipcMain.handle("vision-image", async (_event, hash) => {
     await ensureService();

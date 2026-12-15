@@ -7,6 +7,7 @@ import { resourcePath } from "../lib/paths.js";
 import {
   LIBRARY_DIRS,
   LIBRARY_MARKER,
+  NDA_FILE,
   SCAN_CONFIG_FILE,
   TAXONOMY_FILE,
   checkScanRoot,
@@ -16,6 +17,7 @@ import {
   parseManifest,
   sanitizeLibraryName,
 } from "../../shared/library.js";
+import { DEFAULT_NDA_CLIENTS, parseNdaClients } from "../../shared/nda.js";
 
 /**
  * The only door through which the vision section writes from Node. Anything
@@ -93,6 +95,21 @@ export const createLibrary = async (folder) => {
   await writeInside(root, LIBRARY_MARKER, JSON.stringify(manifest, null, 2));
 
   return { path: root, manifest };
+};
+
+/**
+ * Clients under NDA. The file is created the first time, so the list can be edited
+ * in the library; whatever goes wrong with it, the default list still applies.
+ */
+export const readNdaClients = async (libraryRoot) => {
+  try {
+    if (!(await exists(path.join(libraryRoot, NDA_FILE)))) {
+      await writeInside(libraryRoot, NDA_FILE, JSON.stringify(DEFAULT_NDA_CLIENTS, null, 2));
+    }
+    return parseNdaClients(await readTextWithRetry(path.join(libraryRoot, NDA_FILE), 2));
+  } catch {
+    return DEFAULT_NDA_CLIENTS;
+  }
 };
 
 export const readScanConfig = async (libraryRoot) => {

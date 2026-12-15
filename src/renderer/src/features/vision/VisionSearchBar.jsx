@@ -86,7 +86,7 @@ const VisionSearchBar = ({ search, toImage, active }) => {
         placeholder={
           search.queryImage
             ? "Searching by image — filters still apply"
-            : "Search renders: “oficina de noche con sillas azules”, or drop an image…"
+            : "Search a project (FMG002, Tenet) or a description, or drop an image…"
         }
         disabled={Boolean(search.queryImage)}
         aria-label="Search renders"

@@ -1,0 +1,12 @@
+.nda-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.nda-toggle input {
+  margin: 0;
+  accent-color: var(--brand-bright);
+  cursor: pointer;
+}

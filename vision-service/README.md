@@ -33,7 +33,7 @@ The models download on first use to `%LOCALAPPDATA%\ProjectExplorer\models` (~15
 
 | Stage    | What it does                                                                                             |
 |----------|----------------------------------------------------------------------------------------------------------|
-| scan     | `os.scandir` of the roots; keeps images inside `preview/previews/final/finals`; project code `AAA000`      |
+| scan     | `os.scandir` of the roots; keeps images inside folders named like the include words, plus those directly in the project folder named with its code |
 | ingest   | reads each new or changed file once: hash, 512px thumbnail (library), 1536px preview (local), pHash, palette |
 | siglip   | 1152-d embedding per image (fp16)                                                                          |
 | zeroshot | setting, time, space, style, lighting, materials, objects from `config/taxonomy.json`; reads no images      |
@@ -44,6 +44,16 @@ The models download on first use to `%LOCALAPPDATA%\ProjectExplorer\models` (~15
 
 Analysis is keyed by file *content*, so identical copies are analysed once.
 Editing the taxonomy only re-runs `zeroshot`.
+
+## Project codes and clients under NDA
+
+The folder decides. The code of an image is the one of its topmost folder that has one, typed in any
+usual way (`FCi-015`, `MOH06`, `Final-ARC003`); the file name only counts when no folder has a code.
+
+`<library>/config/nda-clients.json` lists the clients under NDA (`[{ "code": "ARC", "name": "Arconas" }, …]`).
+With the **NDA** checkbox on, the app sends those codes as `hideClients` and every image with a copy in one of
+their folders is left out of results and counts. It comes from the paths: editing the list needs no indexing,
+only reopening the app. It hides, it does not protect: thumbnails stay in the library.
 
 ## Logs
 
@@ -57,3 +67,10 @@ not inside an include folder.
 uv run python -m pe_vision --port 0 --token dev     # prints PE_VISION_READY port=<n>
 npm run test:vision
 ```
+
+## Searching by project
+
+The search box first checks whether the text names a project or a client (`pe_vision/projects.py`):
+a code (`FMG002`, `fmg-002`), a folder name or part of it (`tenet health`), or a client (`FMG`).
+Then only those renders are returned, and `match` in the answer says what was recognised. Anything
+else is a description and goes through the visual + text ranking. `everywhere: true` skips the check.

@@ -10,9 +10,11 @@ Layout of the local cache (this PC only, never shared):
 from __future__ import annotations
 
 import fnmatch
+import functools
 import json
 import os
 import re
+import unicodedata
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -37,6 +39,9 @@ DEFAULT_SCAN = {
         "textures", "texturas", "textura", "maps", "tex", "_backup", "backup", "old", "$recycle.bin",
         "test", "fondo*", "background*", "mascara*", "grabviewport*", "texture", "modellib", "*.fbm",
         "pases*", "passes*", "render elements*", "elementos*",
+        "map", "mapas*", "*_mapas*", "elements*", "*_elements*",
+        "mask", "masks", "material", "materials", "materiales", "#materials", "*. material", "*_material",
+        "finishes", "nuevos finishes", "finish images", "swatches", "shadows",
     ],
     # Image files skipped by name (render passes saved next to the renders). "*" is any text.
     "excludeFiles": [
@@ -44,6 +49,9 @@ DEFAULT_SCAN = {
         "*refraction*", "*specular*", "*wirecolor*", "*alpha*",
         # Pass names written by the renderers (FStorm, Corona, V-Ray).
         "*fstorm*", "*_cshading_*", "*_cgeometry_*", "*_cmasking_*", "*_clighting_*", "*.vray*", "*_vray*",
+        "*mascara*", "page*", "*environment - map*", "*environment - skylight*", "*env shadow*", "*env_shadow*",
+        "shadow*", "sombra*", "*env * _shadows", "*_ao_coarse*", "*_ao_fine*", "*_ao_course*", "*[-_]ao",
+        "*cessential*", "*_refract*", "*_reflect*", "*emission*", "*_indirect*", "*lightmix*", "*light mix*", "*corona light*", "*coronalight*", "*corona sun*",
     ],
     # Animation frame sequences (CAM01_0000.png, CAM01_0001.png, ...): a folder run of at
     # least `sequenceMinFrames` numbered files is one shot, indexed by `sequenceSamples` frames.
@@ -66,6 +74,46 @@ def models_dir() -> Path:
 def extract_code(text: str) -> str:
     match = PROJECT_CODE.search(text or "")
     return match.group(1) if match else ""
+
+
+# A code at the start of a folder name, as people type it: any case, an optional dash,
+# 2-4 letters (or "12D"), "Final-"/"Preview-" in front. Two digits only count after three
+# or four capitals ("MOH06"). Must match FOLDER_CODE in src/shared/library.js.
+FOLDER_CODE = re.compile(
+    r"^(?P<before>[\s_-]*(?:(?i:finals?|previews?|renders?)[\s_-]+)*)"
+    r"(?:(?P<client>[A-Za-z]{2,4}|\d{2}[A-Za-z])[ _-]?(?P<number>\d{3})|(?P<client2>[A-Z]{3,4})(?P<number2>\d{2}))(?!\d)"
+)
+
+
+def folder_code(name: str) -> str:
+    """The code of a folder, normalised: "FCi-015-Vivex" is FCI015, "MOH06-Condo" is MOH006."""
+    match = FOLDER_CODE.match(name or "")
+    if not match:
+        return extract_code(name)
+    if match["client"]:
+        return match["client"].upper() + match["number"]
+    return f"{match['client2']}0{match['number2']}"
+
+
+def before_code(name: str) -> str:
+    """What a project folder's name says before its code: "Final-" in "Final-FCi011-First Data"."""
+    match = FOLDER_CODE.match(name or "")
+    return match["before"] if match else ""
+
+
+@functools.lru_cache(maxsize=65536)
+def _folder_clients(folder: str) -> frozenset[str]:
+    codes = (folder_code(part) for part in re.split(r"[\\/]+", folder))
+    return frozenset(code[:-3] for code in codes if code)
+
+
+def path_clients(path: str) -> frozenset[str]:
+    """Every client an image belongs to: the codes of all its folders, whatever the file is
+    called, plus the exact codes in its own name. Same rule as src/shared/nda.js."""
+    folder, _, name = path.replace("/", "\\").rpartition("\\")
+    clients = _folder_clients(folder)
+    in_name = {code[:-3] for code in PROJECT_CODE.findall(name)}
+    return clients if in_name <= clients else clients | in_name
 
 
 def folder_forms(names) -> set[str]:
@@ -99,7 +147,7 @@ class ScanConfig:
     @classmethod
     def from_json(cls, raw: dict) -> "ScanConfig":
         merged = {**DEFAULT_SCAN, **(raw or {})}
-        low = lambda items: {str(i).strip().lower() for i in items if str(i).strip()}
+        low = lambda items: {_plain(str(i).strip()) for i in items if str(i).strip()}
         return cls(
             roots=[str(r).strip() for r in merged["roots"] if str(r).strip()],
             include_folders=folder_forms(merged["includeFolders"]),
@@ -114,9 +162,14 @@ class ScanConfig:
         )
 
 
+def _plain(text: str) -> str:
+    """Lower case without accents, so "mascara" also matches "Máscara"."""
+    return "".join(c for c in unicodedata.normalize("NFD", text.lower()) if not unicodedata.combining(c))
+
+
 def is_excluded(name: str, config: "ScanConfig") -> bool:
     """Exact names, or patterns with "*" ("fondo*", "*.fbm"), any case."""
-    low = name.lower()
+    low = _plain(name)
     if low in config.exclude_folders:
         return True
     return any(fnmatch.fnmatchcase(low, pattern) for pattern in config.exclude_patterns)
@@ -126,7 +179,7 @@ def is_excluded_file(name: str, config: "ScanConfig") -> bool:
     """File-name patterns, matched against the name without its extension, any case."""
     if not config.exclude_files:
         return False
-    stem = os.path.splitext(name)[0].lower()
+    stem = _plain(os.path.splitext(name)[0]).strip()
     return any(fnmatch.fnmatchcase(stem, pattern) for pattern in config.exclude_files)
 
 

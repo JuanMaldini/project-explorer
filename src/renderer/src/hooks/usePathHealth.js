@@ -78,11 +78,5 @@ export const usePathHealth = (projects) => {
     return byId;
   }, [projects, statuses]);
 
-  const brokenCount = useMemo(() => {
-    let count = 0;
-    for (const entry of health.values()) if (entry.hasWarning) count += 1;
-    return count;
-  }, [health]);
-
-  return { health, brokenCount, recheck };
+  return { health, recheck };
 };

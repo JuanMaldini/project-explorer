@@ -6,8 +6,10 @@ folder and opens no file. Folders are listed in parallel because on a NAS the
 time goes into latency, not bandwidth.
 
 An image is kept when one of its ancestor folders (below the root) is named
-like an include folder (preview, finals, ...). Its project code comes from the
-file name first, then from the closest folder that has one.
+like an include folder (preview, finals, ...), or when it sits directly in its
+project folder and its name carries the project code. Its project code comes from
+the topmost folder that has one, then from the file name (files are often copied
+from an earlier project without renaming them).
 """
 
 from __future__ import annotations
@@ -19,7 +21,7 @@ from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from dataclasses import dataclass
 from typing import Callable, Iterator
 
-from .library import ScanConfig, extract_code, is_excluded, is_excluded_file
+from .library import ScanConfig, before_code, extract_code, folder_code, is_excluded, is_excluded_file
 
 
 @dataclass(frozen=True)
@@ -42,7 +44,7 @@ class _Dir:
     root: str
     depth: int
     kind: str          # '' until inside an include folder
-    code: str          # closest code seen in a folder name
+    code: str          # code of the project folder
     project_dir: str
 
 
@@ -59,6 +61,19 @@ def _kind_for(name: str, config: ScanConfig) -> str:
     if "preview" in low:
         return "preview"
     return "other"
+
+
+def _loose_kind(entry: _Dir, name: str) -> str:
+    """Kind of a render saved directly in its project folder; '' for anything else there.
+
+    Only files named with the project's own code count: references, screenshots and
+    textures also end up in that folder.
+    """
+    if not entry.code or entry.path != entry.project_dir:
+        return ""
+    if entry.code not in (extract_code(name), folder_code(name)):
+        return ""
+    return "preview" if "preview" in name.lower() else "final"
 
 
 FRAME = re.compile(r"^(?P<prefix>.*?)(?P<num>\d{3,})(?P<ext>\.[^.]+)$")
@@ -133,12 +148,12 @@ def _list(entry: _Dir, config: ScanConfig, count_outside: bool = False):
                         low = name.lower()
                         if is_excluded(name, config) or name.startswith((".", "$", "~")):
                             continue
-                        code = extract_code(name)
+                        code = folder_code(name)
                         # The topmost folder with a code is the project; failing
                         # that, the first level below the root.
                         if entry.project_dir:
                             project_dir = entry.project_dir
-                            if code and not extract_code(os.path.basename(project_dir)):
+                            if code and not entry.code:
                                 project_dir = item.path
                         else:
                             project_dir = item.path
@@ -148,15 +163,16 @@ def _list(entry: _Dir, config: ScanConfig, count_outside: bool = False):
                                 root=entry.root,
                                 depth=entry.depth + 1,
                                 # The project folder's own name never counts: "XYZ001 Animation"
-                                # or "XYZ001 Renderings" would pull in the whole project.
-                                kind=entry.kind
+                                # or "XYZ001 Renderings" would pull in the whole project. What comes
+                                # before the code does: "Final-XYZ001" is a delivery folder.
+                                kind=(_kind_for(before_code(name), config) or entry.kind)
                                 if project_dir == item.path
                                 else (_kind_for(name, config) or entry.kind),
-                                code=code or entry.code,
+                                code=entry.code or code,
                                 project_dir=project_dir,
                             )
                         )
-                    elif entry.kind and item.is_file(follow_symlinks=False):
+                    elif (kind := entry.kind or _loose_kind(entry, name)) and item.is_file(follow_symlinks=False):
                         ext = os.path.splitext(name)[1].lower()
                         if ext not in config.extensions or name.startswith(("._", "~")):
                             continue
@@ -170,9 +186,9 @@ def _list(entry: _Dir, config: ScanConfig, count_outside: bool = False):
                                 root=entry.root,
                                 size=stat.st_size,
                                 mtime=stat.st_mtime,
-                                project_code=extract_code(name) or entry.code,
+                                project_code=entry.code or extract_code(name),
                                 project_dir=entry.project_dir,
-                                kind=entry.kind,
+                                kind=kind,
                             )
                         )
                     elif count_outside and item.is_file(follow_symlinks=False):
@@ -232,7 +248,7 @@ def scan(
                     errors_out.append(f"{root}: not reachable")
                 continue
             base = os.path.basename(root.rstrip("\\/"))
-            code = extract_code(base)
+            code = folder_code(base)
             start = _Dir(
                 path=root,
                 root=root,

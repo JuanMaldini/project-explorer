@@ -28,6 +28,7 @@ export const LIBRARY_DIRS = [
 
 export const SCAN_CONFIG_FILE = "config/scan-roots.json";
 export const TAXONOMY_FILE = "config/taxonomy.json";
+export const NDA_FILE = "config/nda-clients.json";
 
 export const DEFAULT_SCAN_CONFIG = {
   roots: [],
@@ -44,6 +45,9 @@ export const DEFAULT_SCAN_CONFIG = {
     "textures", "texturas", "textura", "maps", "tex", "_backup", "backup", "old", "$recycle.bin",
     "test", "fondo*", "background*", "mascara*", "grabviewport*", "texture", "modellib", "*.fbm",
     "pases*", "passes*", "render elements*", "elementos*",
+    "map", "mapas*", "*_mapas*", "elements*", "*_elements*",
+    "mask", "masks", "material", "materials", "materiales", "#materials", "*. material", "*_material",
+    "finishes", "nuevos finishes", "finish images", "swatches", "shadows",
   ],
   /** Image files skipped by name (render passes next to the renders); "*" is any text. */
   excludeFiles: [
@@ -51,6 +55,9 @@ export const DEFAULT_SCAN_CONFIG = {
     "*refraction*", "*specular*", "*wirecolor*", "*alpha*",
     // Pass names written by the renderers (FStorm, Corona, V-Ray).
     "*fstorm*", "*_cshading_*", "*_cgeometry_*", "*_cmasking_*", "*_clighting_*", "*.vray*", "*_vray*",
+    "*mascara*", "page*", "*environment - map*", "*environment - skylight*", "*env shadow*", "*env_shadow*",
+    "shadow*", "sombra*", "*env * _shadows", "*_ao_coarse*", "*_ao_fine*", "*_ao_course*", "*[-_]ao",
+    "*cessential*", "*_refract*", "*_reflect*", "*emission*", "*_indirect*", "*lightmix*", "*light mix*", "*corona light*", "*coronalight*", "*corona sun*",
   ],
   /** A run of at least this many numbered frames in one folder is one animation shot... */
   sequenceMinFrames: 24,
@@ -64,6 +71,25 @@ export const PROJECT_CODE_PATTERN = /(?<![A-Za-z])([A-Z]{3}\d{3})(?!\d)/;
 export const extractProjectCode = (text) => {
   const match = PROJECT_CODE_PATTERN.exec(String(text ?? ""));
   return match ? match[1] : "";
+};
+
+/**
+ * A code at the start of a folder name, as people type it: any case, an optional
+ * dash, 2-4 letters (or "12D"), and "Final-"/"Preview-" in front. Two digits
+ * only count after three or four capitals ("MOH06").
+ * Must match FOLDER_CODE in vision-service/pe_vision/library.py.
+ */
+const FOLDER_CODE =
+  /^[\s_-]*(?:(?:finals?|previews?|renders?)[\s_-]+)*(?:([A-Za-z]{2,4}|\d{2}[A-Z])[ _-]?(\d{3})|([A-Z]{3,4})(\d{2}))(?!\d)/i;
+
+/** The code of a folder, normalised: `FCi-015-Vivex` is `FCI015`, `MOH06-Condo` is `MOH006`. */
+export const extractFolderCode = (name) => {
+  const text = String(name ?? "");
+  const match = FOLDER_CODE.exec(text);
+  if (match?.[1]) return match[1].toUpperCase() + match[2];
+  // The "i" flag covers the prefix; two-digit codes still have to be capitals.
+  if (match?.[3] && match[3] === match[3].toUpperCase()) return `${match[3]}0${match[4]}`;
+  return extractProjectCode(text);
 };
 
 export const createManifest = ({ id, name, createdAt }) => ({

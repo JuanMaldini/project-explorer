@@ -1,6 +1,7 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 
 import { toggleLabel } from "@shared/labels.js";
+import { isProjectOfClients } from "@shared/nda.js";
 import {
   collectCategories,
   collectTags,
@@ -36,7 +37,7 @@ const EMPTY_HEALTH = {
 /** Cap on how many images we ask the main process to prepare in advance. */
 const WARM_LIMIT = 150;
 
-const App = ({ hidden = false, viewSwitch = null }) => {
+const App = ({ hidden = false, viewSwitch = null, nda }) => {
   const [query, setQuery] = useState("");
   const [selectedCategories, setSelectedCategories] = useState([]);
   const [selectedTags, setSelectedTags] = useState([]);
@@ -80,7 +81,7 @@ const App = ({ hidden = false, viewSwitch = null }) => {
 
   /* ----------------------------------------------------------- disk health */
 
-  const { health, brokenCount, recheck } = usePathHealth(projects);
+  const { health, recheck } = usePathHealth(projects);
 
   const healthOf = useCallback(
     (project) => health.get(project.id) ?? EMPTY_HEALTH,
@@ -119,14 +120,25 @@ const App = ({ hidden = false, viewSwitch = null }) => {
 
   /* -------------------------------------------------------------- filters */
 
-  const categories = useMemo(() => collectCategories(projects), [projects]);
-  const tags = useMemo(() => collectTags(projects), [projects]);
+  // The NDA checkbox only changes what is shown: saving, exporting and importing
+  // always work on the whole list.
+  const shownProjects = useMemo(
+    () => projects.filter((project) => !isProjectOfClients(project, nda.hideClients)),
+    [projects, nda.hideClients],
+  );
+  const brokenCount = shownProjects.filter((project) => health.get(project.id)?.hasWarning).length;
+
+  const categories = useMemo(() => collectCategories(shownProjects), [shownProjects]);
+  const tags = useMemo(() => collectTags(shownProjects), [shownProjects]);
+  // The edit dialog suggests every label in use, so hiding projects never leads to duplicates.
+  const allCategories = useMemo(() => collectCategories(projects), [projects]);
+  const allTags = useMemo(() => collectTags(projects), [projects]);
 
   // A tag or category can disappear when a project is edited or deleted; a
   // selection left pointing at it would silently show an empty grid.
   const selection = useMemo(
-    () => pruneSelection({ projects, categories: selectedCategories, tags: selectedTags }),
-    [projects, selectedCategories, selectedTags],
+    () => pruneSelection({ projects: shownProjects, categories: selectedCategories, tags: selectedTags }),
+    [shownProjects, selectedCategories, selectedTags],
   );
 
   // Search runs on every keystroke; deferring only the *grid* keeps typing
@@ -134,7 +146,7 @@ const App = ({ hidden = false, viewSwitch = null }) => {
   const deferredQuery = useDeferredValue(query);
 
   const visibleProjects = useMemo(() => {
-    const filtered = filterProjects(projects, {
+    const filtered = filterProjects(shownProjects, {
       query: deferredQuery,
       categories: selection.categories,
       tags: selection.tags,
@@ -143,7 +155,7 @@ const App = ({ hidden = false, viewSwitch = null }) => {
     return onlyBroken
       ? filtered.filter((project) => health.get(project.id)?.hasWarning)
       : filtered;
-  }, [projects, deferredQuery, selection, onlyBroken, health]);
+  }, [shownProjects, deferredQuery, selection, onlyBroken, health]);
 
   const hasFilters = Boolean(
     query || selection.categories.length || selection.tags.length || onlyBroken,
@@ -205,8 +217,11 @@ const App = ({ hidden = false, viewSwitch = null }) => {
       if (modal?.mode === "edit" && modal.project) updateProject(modal.project.id, draft);
       else addProject(draft);
       closeModal();
+      if (isProjectOfClients(draft, nda.hideClients)) {
+        notify({ message: "Saved. It is hidden because NDA is checked", duration: 5000 });
+      }
     },
-    [modal, addProject, updateProject, closeModal],
+    [modal, addProject, updateProject, closeModal, nda.hideClients, notify],
   );
 
   const handleDelete = useCallback(
@@ -404,6 +419,7 @@ const App = ({ hidden = false, viewSwitch = null }) => {
             onRenameLabel={handleRenameLabel}
             brokenCount={brokenCount}
             onReviewBroken={reviewBroken}
+            nda={nda}
           />
 
           {renderGrid()}
@@ -425,8 +441,8 @@ const App = ({ hidden = false, viewSwitch = null }) => {
             key={activeProject?.id ?? "new"}
             mode={modal.mode}
             project={activeProject}
-            categories={categories}
-            tags={tags}
+            categories={allCategories}
+            tags={allTags}
             missingPaths={missingPaths}
             onSave={handleSave}
             onClose={closeModal}

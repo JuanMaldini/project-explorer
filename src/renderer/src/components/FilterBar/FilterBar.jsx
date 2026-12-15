@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { includesLabel } from "@shared/labels.js";
 import Chip from "@/components/ui/Chip";
+import NdaToggle from "@/components/ui/NdaToggle";
 
 import "./FilterBar.css";
 
@@ -99,6 +100,7 @@ const FilterBar = ({
   onRenameLabel,
   brokenCount,
   onReviewBroken,
+  nda,
 }) => {
   const [renaming, setRenaming] = useState(null);
 
@@ -139,15 +141,16 @@ const FilterBar = ({
         />
       ) : null}
 
-      {brokenCount ? (
-        <div className="filter-bar__footer">
+      <div className="filter-bar__footer">
+        <NdaToggle nda={nda} />
+        {brokenCount ? (
           <button type="button" className="filter-bar__broken" onClick={onReviewBroken}>
             {brokenCount === 1
               ? "1 project has missing files"
               : `${brokenCount} projects have missing files`}
           </button>
-        </div>
-      ) : null}
+        ) : null}
+      </div>
     </section>
   );
 };

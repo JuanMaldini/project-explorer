@@ -139,6 +139,13 @@
   box-shadow: var(--focus-ring);
 }
 
+/* Same height and indent as the group titles above it. */
+.facets__nda {
+  height: 32px;
+  flex-shrink: 0;
+  padding: 0 2px;
+}
+
 .facets__project-search {
   margin: 2px 0 6px;
   padding: 6px 8px;

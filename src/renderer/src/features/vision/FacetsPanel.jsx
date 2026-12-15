@@ -1,5 +1,7 @@
 import { useState } from "react";
 
+import NdaToggle from "@/components/ui/NdaToggle";
+
 import "./FacetsPanel.css";
 
 /**
@@ -55,9 +57,10 @@ const Item = ({ label, count, active, onClick }) => (
 
 /**
  * What is in the image: taxonomy groups (space, program, style, objects...) and
- * colours, with counts. Project and preview/final are not offered as filters.
+ * colours, with counts, then the NDA checkbox. Project and preview/final are not
+ * offered as filters.
  */
-const FacetsPanel = ({ facets, search }) => {
+const FacetsPanel = ({ facets, search, nda }) => {
   if (!facets) return <aside className="facets facets--loading">Loading filters…</aside>;
 
   const { filters } = search;
@@ -111,6 +114,7 @@ const FacetsPanel = ({ facets, search }) => {
         </div>
       </Group>
 
+      <NdaToggle nda={nda} className="facets__nda" />
     </aside>
   );
 };

@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 
+import { cleanError } from "./errors";
+
 const api = () => (typeof window !== "undefined" ? window.electronAPI?.vision : undefined);
 
 const EMPTY = { library: null, libraryPath: "", recentLibraries: [], error: "" };
@@ -53,8 +55,7 @@ export const useVisionLibrary = () => {
       }
       return next;
     } catch (err) {
-      // Errors cross IPC as "Error invoking remote method '…': Error: <message>".
-      const message = String(err?.message || err).replace(/^.*Error: /, "");
+      const message = cleanError(err);
       setStatus((current) => ({ ...current, error: message }));
       return null;
     } finally {

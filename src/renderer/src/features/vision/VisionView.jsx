@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { LuDatabase } from "react-icons/lu";
 
+import ErrorBar from "@/components/ui/ErrorBar";
 import IconButton from "@/components/ui/IconButton";
 import { EmptyState } from "@/components/ui/States";
 import { FALLBACK_IMAGE_SRC, toImageSrc } from "@/lib/imageSrc";
@@ -11,7 +12,8 @@ import IndexerControls from "./IndexerControls";
 import IndexerPanel from "./IndexerPanel";
 import ResultsGrid from "./ResultsGrid";
 import VisionSearchBar from "./VisionSearchBar";
-import { cleanError, useVisionSearch } from "./useVisionSearch";
+import { cleanError } from "./errors";
+import { useVisionSearch } from "./useVisionSearch";
 
 import "./VisionView.css";
 
@@ -199,8 +201,6 @@ const VisionView = ({ hidden, viewSwitch, library }) => {
             </div>
           ) : null}
 
-          {search.error ? <p className="vision__error">{search.error}</p> : null}
-
           {!counts?.images ? (
             canIndex() ? (
               <EmptyState
@@ -269,6 +269,13 @@ const VisionView = ({ hidden, viewSwitch, library }) => {
 
       {renderBody()}
 
+      {ready ? (
+        <ErrorBar
+          message={search.error || service.error}
+          onClose={search.error ? search.dismissError : () => setService((current) => ({ ...current, error: "" }))}
+        />
+      ) : null}
+
       {showIndexer && ready && canIndex() ? (
         <div className="vision__drawer" role="dialog" aria-label="Indexer">
           <div className="vision__drawer-head">
@@ -286,7 +293,6 @@ const VisionView = ({ hidden, viewSwitch, library }) => {
               onCancel={job(() => api().cancelIndex())}
             />
           </IndexerPanel>
-          {service.error ? <p className="vision__error">{service.error}</p> : null}
         </div>
       ) : null}
 

@@ -20,7 +20,9 @@ class Florence:
     def __init__(self, device: str = "cuda"):
         from transformers import AutoProcessor, Florence2ForConditionalGeneration
 
-        self.device = device if torch.cuda.is_available() else "cpu"
+        from ..device import cuda_ok
+
+        self.device = device if cuda_ok() else "cpu"
         self.dtype = torch.float16 if self.device == "cuda" else torch.float32
         self.model = (
             Florence2ForConditionalGeneration.from_pretrained(MODEL_ID, dtype=self.dtype)

@@ -12,6 +12,8 @@ import numpy as np
 import torch
 from PIL import Image
 
+from ..device import device as best_device
+
 MODEL_ID = "google/siglip2-so400m-patch16-384"
 VERSION = "siglip2-so400m-p16-384"
 
@@ -28,10 +30,10 @@ def _tensor(output) -> torch.Tensor:
 
 
 class Siglip:
-    def __init__(self, device: str = "cuda"):
+    def __init__(self):
         from transformers import AutoModel, AutoProcessor
 
-        self.device = device if torch.cuda.is_available() else "cpu"
+        self.device = best_device()
         dtype = torch.float16 if self.device == "cuda" else torch.float32
         self.model = AutoModel.from_pretrained(MODEL_ID, dtype=dtype).to(self.device).eval()
         self.processor = AutoProcessor.from_pretrained(MODEL_ID)

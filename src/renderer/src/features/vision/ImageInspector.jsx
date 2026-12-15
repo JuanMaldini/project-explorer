@@ -5,7 +5,7 @@ import { ImageDescription } from "./ImageDescription";
 import ModalShell from "@/components/Modal/ModalShell";
 import { handleImageError } from "@/lib/imageSrc";
 
-import { cleanError } from "./useVisionSearch";
+import { cleanError } from "./errors";
 
 import "./ImageInspector.css";
 

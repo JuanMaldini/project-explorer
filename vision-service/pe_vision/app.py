@@ -15,6 +15,7 @@ from . import db, store
 from .colors import Palette
 from .ingest import decode
 from .library import Library, models_dir, open_library
+from .servicelog import error_text, log_error
 from .pipeline import STAGES, Indexer
 from .safe_io import read_source_bytes
 from .search import Filters, SearchIndex, describe, present_sql, rank
@@ -130,16 +131,18 @@ def create_app(token: str) -> FastAPI:
     async def value_error(_request, err: ValueError):
         return JSONResponse({"detail": str(err)}, status_code=400)
 
+    @app.exception_handler(Exception)
+    async def unexpected_error(request: Request, err: Exception):
+        # The exact cause, never a bare "Internal Server Error". The traceback goes
+        # to the service log (local cache), where it can be read on any PC.
+        log_error(f"{request.method} {request.url.path}", err)
+        return JSONResponse({"detail": error_text(err)}, status_code=500)
+
     @app.get("/health")
     def health():
-        import torch
+        from .device import cuda_ok, describe
 
-        return {
-            "ok": True,
-            "pid": os.getpid(),
-            "cuda": torch.cuda.is_available(),
-            "gpu": torch.cuda.get_device_name(0) if torch.cuda.is_available() else "",
-        }
+        return {"ok": True, "pid": os.getpid(), "cuda": cuda_ok(), "device": describe()}
 
     # -------------------------------------------------------------- library
 
@@ -169,8 +172,8 @@ def create_app(token: str) -> FastAPI:
             service.models.zeroshot(service.taxonomy)
             if os.environ.get("PE_VISION_ALLOW_INDEX", "1") == "1":
                 service.models.florence()
-        except Exception:  # noqa: BLE001 - the first real query will report it
-            pass
+        except Exception as err:  # noqa: BLE001 - the first real query reports it too
+            log_error("warm-up", err)
 
     @app.post("/library/reload")
     def library_reload():
@@ -309,11 +312,11 @@ def create_app(token: str) -> FastAPI:
         # Object detection on the query image only on the indexing PC with a GPU: on a
         # CPU Florence would add 5-10 s, and the team build installs only SigLIP.
         # Space/style/colour tags still come from SigLIP.
-        import torch
+        from .device import cuda_ok
 
         detect = (
             bool(body.get("detect", True))
-            and torch.cuda.is_available()
+            and cuda_ok()
             and os.environ.get("PE_VISION_ALLOW_INDEX", "1") == "1"
         )
         tags = auto_tags(vec, image, detect=detect)

@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 
+import { cleanError } from "./errors";
+
 import "./IndexerPanel.css";
 
 const api = () => window.electronAPI?.vision;
 
-const cleanError = (err) => String(err?.message || err).replace(/^.*Error: /, "");
+
 
 /**
  * Scan roots and folder rules. Roots are read-only sources: the app lists and

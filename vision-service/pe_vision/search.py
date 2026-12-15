@@ -16,6 +16,7 @@ from dataclasses import dataclass
 import numpy as np
 import torch
 
+from .device import device as best_device
 from .taxonomy import Taxonomy
 from .zeroshot import MULTI_MIN, SINGLE_MIN
 
@@ -87,7 +88,7 @@ class SearchIndex:
             self.group_of = {r["hash"]: r["group_id"] or 0 for r in rows}
             if rows:
                 array = np.frombuffer(b"".join(r["vec"] for r in rows), dtype=np.float16).reshape(len(rows), -1)
-                device = "cuda" if torch.cuda.is_available() else "cpu"
+                device = best_device()
                 dtype = torch.float16 if device == "cuda" else torch.float32
                 self.matrix = torch.from_numpy(array.copy()).to(device=device, dtype=dtype)
             else:

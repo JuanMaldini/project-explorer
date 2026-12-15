@@ -19,6 +19,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $PythonVersion = '3.11'
 $MinCudaDriver = [version]'580.0'   # CUDA 13 (cu130 wheels) needs driver 580+
+$MinCompute = [version]'7.5'        # ...and a Turing card or newer (RTX 20xx, GTX 16xx and up)
 
 $runtime = Join-Path $Root 'runtime'
 $venv = Join-Path $runtime 'venv'
@@ -58,7 +59,7 @@ function Invoke-Logged([string]$exe, [string[]]$argList) {
 function Get-TorchBackend {
   if ($Backend -ne 'auto') { return $Backend }
   try {
-    $line = & nvidia-smi --query-gpu=name,driver_version --format=csv,noheader 2>$null | Select-Object -First 1
+    $line = & nvidia-smi --query-gpu=name,compute_cap,driver_version --format=csv,noheader 2>$null | Select-Object -First 1
   } catch {
     $line = $null
   }
@@ -66,9 +67,19 @@ function Get-TorchBackend {
     Log 'No NVIDIA GPU found: search will run on the CPU.'
     return 'cpu'
   }
-  $parts = $line -split ','
-  $name = $parts[0].Trim()
-  $driver = [version]($parts[-1].Trim())
+  try {
+    $parts = $line -split ','
+    $name = $parts[0].Trim()
+    $compute = [version]($parts[1].Trim())
+    $driver = [version]($parts[-1].Trim())
+  } catch {
+    Log "Could not read the NVIDIA GPU details ($line): search will run on the CPU."
+    return 'cpu'
+  }
+  if ($compute -lt $MinCompute) {
+    Log "NVIDIA GPU found: $name (compute $compute), too old for the CUDA libraries. Search will run on the CPU."
+    return 'cpu'
+  }
   if ($driver -ge $MinCudaDriver) {
     Log "NVIDIA GPU found: $name (driver $driver): installing the CUDA libraries."
     return 'cu130'

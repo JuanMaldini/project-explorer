@@ -27,6 +27,6 @@
   Pop $R1
   StrCmp $R1 "0" visionSetupDone 0
     DetailPrint "Vision search setup failed ($R1). Log: %LOCALAPPDATA%\ProjectExplorer\runtime\setup.log"
-    MessageBox MB_OK|MB_ICONEXCLAMATION "Project Explorer is installed, but Vision search could not be set up (check the internet connection).$\r$\n$\r$\nRun this installer again to retry. Details: %LOCALAPPDATA%\ProjectExplorer\runtime\setup.log" /SD IDOK
+    MessageBox MB_OK|MB_ICONEXCLAMATION "Project Explorer is installed, but Vision search could not be set up. Check the internet connection.$\r$\n$\r$\nRun this installer again to retry. Details: %LOCALAPPDATA%\ProjectExplorer\runtime\setup.log" /SD IDOK
   visionSetupDone:
 !macroend

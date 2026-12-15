@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
+
 const api = () => window.electronAPI?.vision;
 
-export const cleanError = (err) => String(err?.message || err).replace(/^.*Error: /, "");
+import { cleanError } from "./errors";
 
 const PAGE = 120;
 const EMPTY_FILTERS = { tags: [], colors: [], projects: [], kinds: [] };
@@ -139,6 +140,7 @@ export const useVisionSearch = ({ enabled }) => {
     ms,
     loading,
     error,
+    dismissError: () => setError(""),
     hasMore: results.length < total,
     loadMore: () => run(results.length),
     refresh: () => run(0),

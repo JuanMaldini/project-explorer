@@ -2,7 +2,8 @@
 
 Downloads the models that search needs (only SigLIP 2) into this PC's models
 folder, printing one progress line every few percent so the installer can show
-it. Files already downloaded are not fetched again.
+it. Files already downloaded are not fetched again. Then runs one text search
+embedding, offline, exactly as the app will: if it passes, search works.
 """
 
 from __future__ import annotations
@@ -89,14 +90,33 @@ def check_libraries() -> None:
     import torch
     import transformers  # noqa: F401
 
-    device = torch.cuda.get_device_name(0) if torch.cuda.is_available() else "CPU"
-    print(f"Libraries OK: torch {torch.__version__} on {device}", flush=True)
+    from .device import describe
+
+    print(f"Libraries OK: torch {torch.__version__} on {describe()}", flush=True)
+
+
+def check_search() -> None:
+    """Loads SigLIP from the local files only and embeds a query, like the app does."""
+    os.environ["HF_HUB_OFFLINE"] = "1"
+    from transformers.utils import logging as tf_logging
+
+    from .models.siglip import Siglip
+
+    tf_logging.set_verbosity_error()
+    tf_logging.disable_progress_bar()
+
+    started = time.perf_counter()
+    vector = Siglip().embed_texts(["kitchen with wooden chairs"])[0]
+    if vector.shape[0] != 1152:
+        raise RuntimeError(f"Unexpected embedding size {vector.shape}")
+    print(f"Search test OK ({time.perf_counter() - started:.1f} s)", flush=True)
 
 
 def main() -> int:
     try:
         check_libraries()
         fetch(SIGLIP_ID)
+        check_search()
     except Exception as err:  # noqa: BLE001
         print(f"Setup check failed: {type(err).__name__}: {err}", file=sys.stderr, flush=True)
         return 1

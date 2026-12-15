@@ -142,7 +142,7 @@ export const callService = async (method, route, body) => {
   }
   if (!response.ok) {
     const detail = payload?.detail;
-    throw new Error(typeof detail === "string" ? detail : `Vision service error ${response.status}`);
+    throw new Error(typeof detail === "string" && detail ? detail : `Vision service error ${response.status} on ${route}`);
   }
   return payload;
 };

@@ -190,6 +190,7 @@ class Library:
     cache: Path
     scan: ScanConfig
     taxonomy: dict = field(default_factory=dict)
+    removed: frozenset[str] = frozenset()  # hashes of the images taken out of the app by hand
 
     @property
     def id(self) -> str:
@@ -216,6 +217,9 @@ class Library:
     def reload_config(self) -> None:
         self.scan = ScanConfig.from_json(_read_json(self.root / "config" / "scan-roots.json", {}))
         self.taxonomy = _read_json(self.root / "config" / "taxonomy.json", {})
+        # Only hidden: the files and the index keep them, so emptying the list brings them back.
+        # By hash, so a new scan, a copy or a moved file does not bring them back.
+        self.removed = frozenset(_read_json(self.root / "config" / "hidden-images.json", []))
         _configure_guard(self)
 
 

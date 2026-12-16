@@ -332,6 +332,49 @@ def test_typing_a_project_shows_only_that_project(local_cache, library_dir, sour
     assert codes[:2] == ["ARC029", "ARC029"]
 
 
+def test_removed_images_are_hidden_until_the_list_is_emptied(local_cache, library_dir, source_tree, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from pe_vision import app as app_module
+
+    monkeypatch.setattr(app_module.Models, "zeroshot", lambda *_: None)
+    monkeypatch.setattr(app_module.Models, "florence", lambda *_: None)
+    stages = ["scan", "ingest", "groups"]
+    run(Indexer(NoModels()), open_library(library_dir), stages)
+    conn = db.connect(open_library(library_dir).work_db)
+    hashes = dict(conn.execute("SELECT path, hash FROM images").fetchall())
+    conn.close()
+    final = next(h for path, h in hashes.items() if path.endswith(".tif"))
+    preview = next(h for path, h in hashes.items() if "Preview ARC029" in path)
+    office = next(h for path, h in hashes.items() if path.endswith("office.png"))
+
+    client = TestClient(app_module.create_app("t"), headers={"x-pe-token": "t"})
+    client.post("/library/open", json={"path": str(library_dir)})
+
+    def shown():
+        found = {r["hash"] for r in client.post("/search", json={"collapse": False}).json()["results"]}
+        assert sum(client.post("/facets", json={}).json()["kinds"].values()) == len(found)
+        return found
+
+    everything = set(hashes.values())
+    assert shown() == everything
+    listed = library_dir / "config" / "hidden-images.json"
+    listed.write_text(json.dumps([final, office]))
+    client.post("/library/reload")
+    assert shown() == everything - {final, office}
+    assert client.get(f"/image/{preview}").json()["group"] == []
+    # Nothing to do with the NDA list, so the app must not say so.
+    assert not client.post("/search", json={"text": "GLO004"}).json()["match"]["hidden"]
+
+    run(Indexer(NoModels()), open_library(library_dir), stages)
+    client.post("/library/reload")
+    assert shown() == everything - {final, office}
+
+    listed.write_text("[]")
+    client.post("/library/reload")
+    assert shown() == everything
+
+
 def test_images_gone_from_disk_are_not_counted(local_cache, library_dir, source_tree):
     from pe_vision.search import SearchIndex
 

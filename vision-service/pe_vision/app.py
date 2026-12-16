@@ -264,7 +264,8 @@ def create_app(token: str) -> FastAPI:
         try:
             service.index.ensure(conn)
             clients = hide_clients(body.get("hideClients"))
-            exclude = service.index.hidden(conn, clients)
+            unavailable = service.index.hidden(conn, clients)
+            exclude = unavailable | service.library.removed
             text = str(body.get("text") or "").strip()
             filters = Filters.from_json(body.get("filters"))
             match = None
@@ -301,7 +302,7 @@ def create_app(token: str) -> FastAPI:
             )
             payload = {"total": total, "results": results, "match": None}
             if match:
-                hidden = bool(match.hashes) and match.hashes <= exclude
+                hidden = bool(match.hashes) and match.hashes <= unavailable
                 shown = [code for code in match.codes if code[:-3] not in clients]
                 payload["match"] = {
                     "kind": match.kind,
@@ -447,6 +448,7 @@ def create_app(token: str) -> FastAPI:
                            WHERE c.group_id = ? AND c.hash <> ? GROUP BY c.hash""",
                         (content["group_id"], content_hash),
                     )
+                    if r["hash"] not in library.removed
                 ]
         finally:
             conn.close()
@@ -479,13 +481,13 @@ def create_app(token: str) -> FastAPI:
             stamp = conn.execute(
                 "SELECT MAX(done_at), (SELECT value FROM meta WHERE key='scan_id') FROM analysis"
             ).fetchone()
-            key = (*stamp, taxonomy.fingerprint, hidden_clients)
+            key = (*stamp, taxonomy.fingerprint, hidden_clients, service.library.removed)
             if key in service._facets_cache:
                 return service._facets_cache[key]
             conn.execute("CREATE TEMP TABLE hidden (hash TEXT PRIMARY KEY)")
             conn.executemany(
                 "INSERT INTO temp.hidden VALUES (?)",
-                [(h,) for h in service.index.hidden(conn, hidden_clients)],
+                [(h,) for h in service.index.hidden(conn, hidden_clients) | service.library.removed],
             )
             visible = "hash NOT IN (SELECT hash FROM temp.hidden)"
             present = present_sql(taxonomy)
